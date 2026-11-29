@@ -118,6 +118,8 @@ add_library(sonic3_vgm_music STATIC "${CMAKE_CURRENT_SOURCE_DIR}/game/common/son
     "${RUNNER_ROOT}/external/ymfm/src/ymfm_pcm.cpp")
 target_include_directories(sonic3_vgm_music PRIVATE "${CMAKE_CURRENT_SOURCE_DIR}/game/common" "${RUNNER_ROOT}"
     "${RUNNER_ROOT}/include" "${RUNNER_ROOT}/external/ymfm/src" "${CMAKE_SOURCE_DIR}/recomp-ui/src/common")
+# The PSG wrapper uses the engine's shared sega-psg-core (headers and library).
+target_link_libraries(sonic3_vgm_music PRIVATE sega-psg::core)
 
 # Prod-vs-debug TCP strip (see SonicTheHedgehogRecomp/CMakeLists.txt). ON keeps
 # the cmd_server TCP listener + frame_snapshots ring; OFF (release) swaps the
