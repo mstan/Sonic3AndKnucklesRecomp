@@ -335,7 +335,7 @@ target_include_directories(sonic3_sound_themes_test PRIVATE "${S3_GAME_COMMON}" 
     "${RUNNER_ROOT}/include" "${CMAKE_SOURCE_DIR}/recomp-ui/src" "${CMAKE_SOURCE_DIR}/recomp-ui/src/common" ${SDL2_PARENT_INCLUDE_DIRS})
 target_compile_definitions(sonic3_sound_themes_test PRIVATE RECOMP_LAUNCHER=1
     S3_ROM_IMPORT_SOURCE="${CMAKE_SOURCE_DIR}/tools/import_campaign.py")
-target_link_libraries(sonic3_sound_themes_test PRIVATE SDL2::SDL2)
+target_link_libraries(sonic3_sound_themes_test PRIVATE SDL2::SDL2 recomp-persistence-core::core)
 target_sources(sonic3_sound_themes_test PRIVATE runtime/sonic3_audio_config_stub.c)
 target_link_libraries(sonic3_sound_themes_test PRIVATE sonic3_vgm_music)
 foreach(_mode sonic3 sonic3k sandk)
