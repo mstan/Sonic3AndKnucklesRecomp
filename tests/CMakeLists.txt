@@ -358,7 +358,7 @@ add_executable(sonic3_vgm_test runtime/sonic3_vgm_test.c
     "${CMAKE_SOURCE_DIR}/recomp-ui/src/common/sha256.c")
 target_include_directories(sonic3_vgm_test PRIVATE "${S3_GAME_COMMON}" "${RUNNER_ROOT}" "${RUNNER_ROOT}/include"
     "${RUNNER_ROOT}/external/ymfm/src" "${CMAKE_SOURCE_DIR}/recomp-ui/src/common")
-target_link_libraries(sonic3_vgm_test PRIVATE sonic3_vgm_music)
+target_link_libraries(sonic3_vgm_test PRIVATE sonic3_vgm_music sega-psg::core)
 add_test(NAME sound_vgm_music COMMAND sonic3_vgm_test "${CMAKE_CURRENT_BINARY_DIR}/vgm-generated.bin")
 add_executable(sonic3_sound_event_test runtime/sonic3_sound_event_test.c
     "${S3_GAME_COMMON}/sonic3_sound_sequences.c" "${S3_GAME_COMMON}/sonic3_sound_legacy.c"
