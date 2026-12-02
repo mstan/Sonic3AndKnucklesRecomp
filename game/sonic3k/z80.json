@@ -1,0 +1,38 @@
+{
+  "format": 1,
+  "rom_sha256": [
+    "fba0677fde9f76df93f3e98d6310d8af68b9847bde16e253d73cd4dd8134ed23"
+  ],
+  "images": [
+    {
+      "segments": [
+        {
+          "kind": "kosinski",
+          "offset": "0xf6960"
+        }
+      ]
+    },
+    {
+      "segments": [
+        {
+          "kind": "raw",
+          "offset": "0x2e6000",
+          "size": "0x1bff"
+        }
+      ]
+    }
+  ],
+  "software_images": [
+    {
+      "signature": "f3ed56c3",
+      "size": "0x1e67",
+      "runtime_copies": [
+        {
+          "source": "0x66",
+          "destination": 0,
+          "size": 7
+        }
+      ]
+    }
+  ]
+}

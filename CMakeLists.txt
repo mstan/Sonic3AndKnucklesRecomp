@@ -50,22 +50,6 @@ endif()
 set(RUNNER_ROOT "${RECOMP_ROOT}/runner")
 include("${RECOMP_ROOT}/cmake/GenesisBuildProfile.cmake" OPTIONAL)
 
-option(GENESIS_Z80_RECOMP
-    "Run a Genesis sound Z80 through a flat statically-recompiled backend" OFF)
-set(GENESIS_Z80_AOT_SOURCE "" CACHE FILEPATH
-    "Generated <game>_step.c emitted by SmsRecomp --flat-step")
-set(Z80_RECOMP_CORE_ROOT "${RECOMP_ROOT}/external/z80-recomp-core")
-if(GENESIS_Z80_RECOMP)
-    if(NOT EXISTS "${Z80_RECOMP_CORE_ROOT}/include/sms_runtime.h")
-        message(FATAL_ERROR
-            "z80-recomp-core submodule is missing; run git submodule update --init --recursive")
-    endif()
-    if(NOT EXISTS "${GENESIS_Z80_AOT_SOURCE}")
-        message(FATAL_ERROR "GENESIS_Z80_AOT_SOURCE does not exist: ${GENESIS_Z80_AOT_SOURCE}")
-    endif()
-    get_filename_component(GENESIS_Z80_AOT_DIR "${GENESIS_Z80_AOT_SOURCE}" DIRECTORY)
-endif()
-
 set(SDL2_BUNDLED "${RUNNER_ROOT}/external/SDL2/SDL2-2.28.5")
 # SDL2 discovery. Windows pins the bundled VC devel package (NO_DEFAULT_PATH
 # keeps a stray MSYS2 SDL2 from leaking msys64 headers onto cl.exe). macOS/Linux
@@ -152,6 +136,12 @@ file(GLOB_RECURSE _state_inputs CONFIGURE_DEPENDS
     "${RECOMP_ROOT}/external/m68k-recomp-core/*.c" "${RECOMP_ROOT}/external/m68k-recomp-core/*.h")
 list(FILTER _state_inputs EXCLUDE REGEX "/(generated|skdisasm|external/SDL2)/")
 list(FILTER _state_inputs EXCLUDE REGEX "/trilogy/background-source/")
+list(APPEND _state_inputs
+    "${RECOMP_ROOT}/tools/z80/prepare.py" "${RECOMP_ROOT}/tools/z80/z80_recompile.c"
+    "${RECOMP_ROOT}/external/z80-recomp-core/src/z80_codegen.c"
+    "${RECOMP_ROOT}/external/z80-recomp-core/include/z80_ops.h")
+file(GLOB_RECURSE _z80_recipe_inputs CONFIGURE_DEPENDS "${CMAKE_SOURCE_DIR}/game/z80.json" "${CMAKE_SOURCE_DIR}/game/*/z80.json")
+list(APPEND _state_inputs ${_z80_recipe_inputs})
 list(SORT _state_inputs)
 set(_state_fingerprint "Sonic3-state-v1;${CMAKE_C_COMPILER_ID};${CMAKE_C_COMPILER_VERSION};${CMAKE_CXX_COMPILER_ID};${CMAKE_CXX_COMPILER_VERSION};${CMAKE_SIZEOF_VOID_P};${CMAKE_SYSTEM_NAME};${CMAKE_SYSTEM_PROCESSOR};${SONIC_REVERSE_DEBUG};${GEN_ENABLE_TRACE};${GEN_DEV_TRACE};${GENESIS_Z80_RECOMP};${CMAKE_C_FLAGS};${CMAKE_CXX_FLAGS}")
 foreach(_input IN LISTS _state_inputs)
@@ -226,6 +216,7 @@ function(add_recomp_mode TARGET PREFIX GAME_DIR ROM PORT_NATIVE PORT_ORACLE)
     if(NOT S3_RETAINED_GENERATION_DIR)
         genesisrecomp_add_generated_sources(
             GENERATED_SOURCES "${PREFIX}" "${NATIVE_GAME}" "${ROM}"
+            Z80_RECIPE "${GAME}/z80.json"
             REVERSE_DEBUG "${SONIC_REVERSE_DEBUG}" ${_generation_options})
     endif()
     set(SHARED_SRC
@@ -340,11 +331,6 @@ function(add_recomp_mode TARGET PREFIX GAME_DIR ROM PORT_NATIVE PORT_ORACLE)
         "${CMAKE_SOURCE_DIR}/recomp-ui/src/common"
         "${NATIVE_GAME}"
     )
-    if(GENESIS_Z80_RECOMP)
-        list(APPEND INCLUDES_NATIVE
-            "${Z80_RECOMP_CORE_ROOT}/include"
-            "${GENESIS_Z80_AOT_DIR}")
-    endif()
 
     # Native â€” recompiled 68K + clean-room own backend (AGPL-free; no clown
     # link, no clown headers).
