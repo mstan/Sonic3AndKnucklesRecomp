@@ -1,0 +1,57 @@
+{
+  "abi": "modern",
+  "load_address": 4194304,
+  "ram_address": 9437184,
+  "ram_capacity": 2048,
+  "allow_previous_header": true,
+  "driver_config": "clone_driver.toml",
+  "tables_config": "clone_tables.toml",
+  "tables_prefix": "clone",
+  "macro_prefix": "S3_CLONE",
+  "metadata_header": "sonic3_clone_program.h",
+  "program_header": "sonic3_clone_program.h",
+  "program_symbol": "s3_clone_program",
+  "copy_patterns": [
+    "*.toml",
+    "*.csv",
+    "*.txt"
+  ],
+  "code_addresses": "{mode}.code_addrs.txt",
+  "instruction_map": "megapcm_code.json",
+  "pause_scan": {
+    "prefix": "13fc",
+    "suffix": "00a01c10",
+    "values": [
+      "0001",
+      "0080"
+    ],
+    "resume_delta": 8,
+    "symbol": "s3_clone_pause_sites"
+  },
+  "modes": {
+    "sonic3": {
+      "hook_sites": [
+        5474,
+        5602,
+        5642,
+        5708
+      ]
+    },
+    "sonic3k": {
+      "hook_sites": [
+        4814,
+        4952,
+        4992,
+        5058
+      ]
+    },
+    "sandk": {
+      "hook_sites": [
+        4814,
+        4952,
+        4992,
+        5058
+      ]
+    }
+  }
+}

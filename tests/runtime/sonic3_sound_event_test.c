@@ -1,3 +1,4 @@
+#include "sonic3_sound_profile.h"
 #include "sonic3_sound_assets.h"
 #include "sonic3_sound_themes.h"
 #include "sha256.h"
@@ -176,8 +177,8 @@ int main(int argc,char **argv)
 {
     CHECK(argc==10);size_t host_size,program_size;uint8_t *host=read_file(argv[1],&host_size),*program=read_file(argv[2],&program_size);
     CHECK(!memcmp(program,"S3CR",4)&&be32(program+4)==program_size);
-    S3SoundLayout seq={(uint32_t)program_size,be32(program+60),be32(program+64),be32(program+68),be32(program+72)};
-    S3SoundPCMLayout pcm={be32(program+56),be32(program+84),be32(program+88),be32(program+92),be32(program+96)};
+    S3SoundLayout seq={(uint32_t)program_size,be32(program+60),be32(program+64),be32(program+68),be32(program+72),&s3_sound_profile};
+    S3SoundPCMLayout pcm={be32(program+56),be32(program+84),be32(program+88),be32(program+92),be32(program+96),&s3_sound_profile};
     CHECK(pcm.sample_count==126);
     uint8_t *base=calloc(1,0x400000),*bank=malloc(0x400000);CHECK(base&&bank);memcpy(base,program,program_size);
     char error[256]={0};S3SoundAssetStats stats;

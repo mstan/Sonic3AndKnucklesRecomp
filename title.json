@@ -1,0 +1,1380 @@
+{
+  "format": 1,
+  "project": "Sonic3AndKnucklesRecomp",
+  "version": "0.8.22",
+  "libraries": [
+    {
+      "name": "sonic3_vgm_music",
+      "kind": "STATIC",
+      "sources": [
+        "game/common/sonic3_vgm.c",
+        "game/common/sonic3_vgm_fm.cpp",
+        "game/common/sonic3_vgm_psg.c",
+        "@engine@/runner/external/ymfm/src/ymfm_opn.cpp",
+        "@engine@/runner/external/ymfm/src/ymfm_ssg.cpp",
+        "@engine@/runner/external/ymfm/src/ymfm_adpcm.cpp",
+        "@engine@/runner/external/ymfm/src/ymfm_pcm.cpp"
+      ],
+      "includes": [
+        "game/common",
+        "@engine@/runner",
+        "@engine@/runner/include",
+        "@engine@/runner/external/ymfm/src",
+        "recomp-ui/src/common"
+      ],
+      "libraries": [
+        "sega-psg::core"
+      ]
+    },
+    {
+      "name": "scd_pack_validate",
+      "kind": "EXECUTABLE",
+      "platform": "desktop",
+      "sources": [
+        "tools/scd_pack_validate.c",
+        "game/trilogy/scd_resource.c",
+        "game/trilogy/scd_pack.c"
+      ],
+      "includes": [
+        "game/trilogy"
+      ]
+    }
+  ],
+  "programs": [
+    {
+      "target": "Sonic3Recomp",
+      "name": "Sonic 3",
+      "prefix": "sonic3",
+      "game": "game/sonic3",
+      "rom": "sonic3.bin",
+      "cover": "boxart-sonic3.tga",
+      "cover_name": "boxart-sonic3.tga",
+      "debug_port": 4384,
+      "sha256": true,
+      "sources": [
+        "game/sonic3/sonic3_spec.c",
+        "game/common/sonic3_video.c",
+        "game/common/sonic3_gameplay.c",
+        "game/common/sonic3_restoration.c",
+        "game/common/sonic3_state.c",
+        "game/common/sonic3_sound_driver.c",
+        "game/common/sonic3_sound_mods.c",
+        "game/common/sonic3_sound_profile.c",
+        "game/common/sonic3_sound_themes.c",
+        "game/common/sonic3_theme_mods.c",
+        "game/common/sonic3_cd_themes.c",
+        "game/common/sonic3_kos.c",
+        "@engine@/runner/sound/smps/sonic3_sound_assets.c",
+        "@engine@/runner/sound/smps/sonic3_sound_sequences.c",
+        "@engine@/runner/sound/smps/sonic3_sound_pcm.c",
+        "@engine@/runner/sound/smps/sonic3_prototype_pcm.c",
+        "@engine@/runner/sound/smps/sonic3_sound_legacy.c",
+        "@engine@/external/m68k-recomp-core/runtime/m68k_step.c",
+        "game/trilogy/scd_import.c"
+      ],
+      "includes": [
+        "game/common",
+        "game/trilogy",
+        "@engine@/runner/sound/smps",
+        "@engine@/external/m68k-recomp-core/runtime",
+        "@build@/@prefix@-kos-native",
+        "@build@/generated/scd-background"
+      ],
+      "libraries": [
+        "sonic3_vgm_music"
+      ],
+      "definitions": [
+        "S3_BUILD_VERSION=\"@version@\"",
+        "SONIC3_STANDALONE=1"
+      ],
+      "state": {
+        "macro": "SONIC3_STATE_BUILD_ID",
+        "header": "sonic3_state_build.h"
+      },
+      "sound": {
+        "profile": "sound/clone-profile.json",
+        "generation": "sound/generation.json",
+        "definitions": [
+          "S3_CLONE_DRIVER=1"
+        ]
+      },
+      "generators": [
+        {
+          "outputs": [
+            "@build@/@prefix@-kos-native/sonic3_kos_native_module.c",
+            "@build@/@prefix@-kos-native/sonic3_kos_native_part00.c",
+            "@build@/@prefix@-kos-native/sonic3_kos_native_part01.c",
+            "@build@/@prefix@-kos-native/sonic3_kos_native_part02.c",
+            "@build@/@prefix@-kos-native/sonic3_kos_native_part03.c",
+            "@build@/@prefix@-kos-native/sonic3_kos_native_part04.c",
+            "@build@/@prefix@-kos-native/sonic3_kos_native_part05.c",
+            "@build@/@prefix@-kos-native/sonic3_kos_native_part06.c",
+            "@build@/@prefix@-kos-native/sonic3_kos_native_part07.c",
+            "@build@/@prefix@-kos-native/sonic3_kos_native_part08.c",
+            "@build@/@prefix@-kos-native/sonic3_kos_native_part09.c",
+            "@build@/@prefix@-kos-native/sonic3_kos_native_part10.c",
+            "@build@/@prefix@-kos-native/sonic3_kos_native_part11.c",
+            "@build@/@prefix@-kos-native/sonic3_kos_native_part12.c",
+            "@build@/@prefix@-kos-native/sonic3_kos_native_part13.c",
+            "@build@/@prefix@-kos-native/sonic3_kos_native_part14.c",
+            "@build@/@prefix@-kos-native/sonic3_kos_native_part15.c",
+            "@build@/@prefix@-kos-native/sonic3_kos_native_part16.c",
+            "@build@/@prefix@-kos-native/sonic3_kos_native_part17.c",
+            "@build@/@prefix@-kos-native/sonic3_kos_native_part18.c",
+            "@build@/@prefix@-kos-native/sonic3_kos_native_part19.c",
+            "@build@/@prefix@-kos-native/sonic3_kos_native_part20.c",
+            "@build@/@prefix@-kos-native/sonic3_kos_native_part21.c",
+            "@build@/@prefix@-kos-native/sonic3_kos_native_part22.c",
+            "@build@/@prefix@-kos-native/sonic3_kos_native_part23.c",
+            "@build@/@prefix@-kos-native/sonic3_kos_native_part24.c",
+            "@build@/@prefix@-kos-native/sonic3_kos_native_part25.c",
+            "@build@/@prefix@-kos-native/sonic3_kos_native_part26.c",
+            "@build@/@prefix@-kos-native/sonic3_kos_native_part27.c",
+            "@build@/@prefix@-kos-native/sonic3_kos_native_part28.c",
+            "@build@/@prefix@-kos-native/sonic3_kos_native_part29.c",
+            "@build@/@prefix@-kos-native/sonic3_kos_native_part30.c",
+            "@build@/@prefix@-kos-native/sonic3_kos_native_part31.c",
+            "@build@/@prefix@-kos-native/sonic3_kos_native.h"
+          ],
+          "command": [
+            "@python@",
+            "-B",
+            "@title@/tools/gen_kos_native.py",
+            "--compiler",
+            "$<TARGET_FILE:M68kStepRecomp>",
+            "--rom",
+            "@rom@",
+            "--out",
+            "@build@/@prefix@-kos-native",
+            "--mode",
+            "sonic3"
+          ],
+          "dependencies": [
+            "@rom@",
+            "tools/gen_kos_native.py"
+          ],
+          "tools": [
+            "M68kStepRecomp"
+          ]
+        }
+      ],
+      "dependencies": [
+        {
+          "target": "scd_pack_validate",
+          "platform": "desktop"
+        }
+      ],
+      "source_definitions": [
+        {
+          "source": "game/trilogy/scd_import.c",
+          "definitions": [
+            "S3_CD_IMPORT_SOURCE=\"tools/import_sonic_cd.py\"",
+            "S3_ROM_IMPORT_SOURCE=\"tools/import_campaign.py\"",
+            "S3_CD_IMPORT_VALIDATOR=\"scd_pack_validate@exe@\""
+          ]
+        }
+      ],
+      "resources": [
+        {
+          "source": "tools/build_megamix_pack.py",
+          "destination": "tools/build_megamix_pack.py"
+        },
+        {
+          "source": "tools/build_sonic_cd_pack.py",
+          "destination": "tools/build_sonic_cd_pack.py"
+        },
+        {
+          "source": "tools/build_stage_pack.py",
+          "destination": "tools/build_stage_pack.py"
+        },
+        {
+          "source": "tools/campaign_builder_entry.py",
+          "destination": "tools/campaign_builder_entry.py"
+        },
+        {
+          "source": "tools/custom_smps.py",
+          "destination": "tools/custom_smps.py"
+        },
+        {
+          "source": "tools/custom_vgm.py",
+          "destination": "tools/custom_vgm.py"
+        },
+        {
+          "source": "tools/import_campaign.py",
+          "destination": "tools/import_campaign.py"
+        },
+        {
+          "source": "tools/import_cd_sound_donor.py",
+          "destination": "tools/import_cd_sound_donor.py"
+        },
+        {
+          "source": "tools/import_custom_music.py",
+          "destination": "tools/import_custom_music.py"
+        },
+        {
+          "source": "tools/import_sonic_cd.py",
+          "destination": "tools/import_sonic_cd.py"
+        },
+        {
+          "source": "tools/import_sound_donor.py",
+          "destination": "tools/import_sound_donor.py"
+        },
+        {
+          "source": "tools/split_campaign_packs.py",
+          "destination": "tools/split_campaign_packs.py"
+        },
+        {
+          "source": "tools/trilogy/act3_numeral.py",
+          "destination": "tools/trilogy/act3_numeral.py"
+        },
+        {
+          "source": "tools/trilogy/build_bank.py",
+          "destination": "tools/trilogy/build_bank.py"
+        },
+        {
+          "source": "tools/trilogy/export_syms.py",
+          "destination": "tools/trilogy/export_syms.py"
+        },
+        {
+          "source": "tools/trilogy/hooksites.py",
+          "destination": "tools/trilogy/hooksites.py"
+        },
+        {
+          "source": "tools/trilogy/knux_walldash.py",
+          "destination": "tools/trilogy/knux_walldash.py"
+        },
+        {
+          "source": "tools/trilogy/mdcodecs.py",
+          "destination": "tools/trilogy/mdcodecs.py"
+        },
+        {
+          "source": "tools/trilogy/owned_rom.py",
+          "destination": "tools/trilogy/owned_rom.py"
+        },
+        {
+          "source": "tools/trilogy/s1_music.py",
+          "destination": "tools/trilogy/s1_music.py"
+        },
+        {
+          "source": "tools/trilogy/s1_objects.py",
+          "destination": "tools/trilogy/s1_objects.py"
+        },
+        {
+          "source": "tools/trilogy/s2_dac.py",
+          "destination": "tools/trilogy/s2_dac.py"
+        },
+        {
+          "source": "tools/trilogy/s2_ending.py",
+          "destination": "tools/trilogy/s2_ending.py"
+        },
+        {
+          "source": "tools/trilogy/s2_level.py",
+          "destination": "tools/trilogy/s2_level.py"
+        },
+        {
+          "source": "tools/trilogy/s2_music.py",
+          "destination": "tools/trilogy/s2_music.py"
+        },
+        {
+          "source": "tools/trilogy/s2_objects.py",
+          "destination": "tools/trilogy/s2_objects.py"
+        },
+        {
+          "source": "tools/trilogy/s2_sfx.py",
+          "destination": "tools/trilogy/s2_sfx.py"
+        },
+        {
+          "source": "tools/trilogy/s2_special.py",
+          "destination": "tools/trilogy/s2_special.py"
+        },
+        {
+          "source": "tools/trilogy/s3k_driver.py",
+          "destination": "tools/trilogy/s3k_driver.py"
+        },
+        {
+          "source": "tools/trilogy/scd_background_generate.py",
+          "destination": "tools/trilogy/scd_background_generate.py"
+        },
+        {
+          "source": "tools/trilogy/scd_iso.py",
+          "destination": "tools/trilogy/scd_iso.py"
+        },
+        {
+          "source": "tools/trilogy/scd_level.py",
+          "destination": "tools/trilogy/scd_level.py"
+        },
+        {
+          "source": "tools/trilogy/scd_media.py",
+          "destination": "tools/trilogy/scd_media.py"
+        },
+        {
+          "source": "tools/trilogy/scd_mmd.py",
+          "destination": "tools/trilogy/scd_mmd.py"
+        },
+        {
+          "source": "tools/trilogy/scd_resource.py",
+          "destination": "tools/trilogy/scd_resource.py"
+        },
+        {
+          "source": "tools/trilogy/scd_sfx.py",
+          "destination": "tools/trilogy/scd_sfx.py"
+        },
+        {
+          "source": "tools/trilogy/scd_special.py",
+          "destination": "tools/trilogy/scd_special.py"
+        },
+        {
+          "source": "tools/trilogy/tilepack.py",
+          "destination": "tools/trilogy/tilepack.py"
+        },
+        {
+          "source": "tools/megamix/geometry.py",
+          "destination": "tools/megamix/geometry.py"
+        },
+        {
+          "source": "tools/megamix/mighty.py",
+          "destination": "tools/megamix/mighty.py"
+        },
+        {
+          "source": "tools/megamix/objects.py",
+          "destination": "tools/megamix/objects.py"
+        },
+        {
+          "source": "tools/megamix/presentation.py",
+          "destination": "tools/megamix/presentation.py"
+        },
+        {
+          "source": "tools/megamix/preview.py",
+          "destination": "tools/megamix/preview.py"
+        },
+        {
+          "source": "tools/megamix/reference.py",
+          "destination": "tools/megamix/reference.py"
+        },
+        {
+          "source": "tools/megamix/signpost.py",
+          "destination": "tools/megamix/signpost.py"
+        },
+        {
+          "source": "tools/megamix/v3_rom.py",
+          "destination": "tools/megamix/v3_rom.py"
+        },
+        {
+          "source": "tools/trilogy/data",
+          "destination": "tools/trilogy/data"
+        },
+        {
+          "source": "@engine@/tools/segacd/owned_media.py",
+          "destination": "tools/segacd/owned_media.py"
+        },
+        {
+          "source": "@engine@/tools/segacd/disc_image.py",
+          "destination": "tools/segacd/disc_image.py"
+        },
+        {
+          "source": "@engine@/tools/segacd/sgcd_owned_extract.py",
+          "destination": "tools/segacd/sgcd_owned_extract.py"
+        },
+        {
+          "source": "docs/CLONE_DRIVER_NOTICES.txt",
+          "destination": "CLONE_DRIVER_NOTICES.txt"
+        }
+      ]
+    },
+    {
+      "target": "Sonic3KRecomp",
+      "name": "Sonic 3 & Knuckles",
+      "prefix": "sonic3k",
+      "game": "game/sonic3k",
+      "rom": "sonic3k.bin",
+      "cover": "boxart-sonic3k.tga",
+      "cover_name": "boxart-sonic3k.tga",
+      "debug_port": 4386,
+      "sha256": true,
+      "sources": [
+        "game/sonic3k/sonic3k_spec.c",
+        "game/common/sonic3_video.c",
+        "game/common/sonic3_gameplay.c",
+        "game/common/sonic3_restoration.c",
+        "game/common/sonic3_state.c",
+        "game/common/sonic3_sound_driver.c",
+        "game/common/sonic3_sound_mods.c",
+        "game/common/sonic3_sound_profile.c",
+        "game/common/sonic3_sound_themes.c",
+        "game/common/sonic3_theme_mods.c",
+        "game/common/sonic3_cd_themes.c",
+        "game/common/sonic3_kos.c",
+        "@engine@/runner/sound/smps/sonic3_sound_assets.c",
+        "@engine@/runner/sound/smps/sonic3_sound_sequences.c",
+        "@engine@/runner/sound/smps/sonic3_sound_pcm.c",
+        "@engine@/runner/sound/smps/sonic3_prototype_pcm.c",
+        "@engine@/runner/sound/smps/sonic3_sound_legacy.c",
+        "@engine@/external/m68k-recomp-core/runtime/m68k_step.c",
+        "game/common/sonic3_knuckles_army.c",
+        "game/common/sonic3_knuckles_art.c",
+        "game/common/sonic3_knuckles_title.c",
+        "game/common/sonic3_knuckles_menu.c",
+        "game/common/sonic3_title_art.c",
+        "game/common/sonic3_mods.c",
+        "game/trilogy/campaign_mighty.c",
+        "game/trilogy/campaign_save.c",
+        "game/trilogy/megamix_background.c",
+        "game/trilogy/megamix_geometry.c",
+        "game/trilogy/s1_obj_boss.c",
+        "game/trilogy/s1_obj_fz.c",
+        "game/trilogy/s1_obj_ghz.c",
+        "game/trilogy/s1_obj_ghz2.c",
+        "game/trilogy/s1_obj_lz.c",
+        "game/trilogy/s1_obj_mz.c",
+        "game/trilogy/s1_obj_sbz.c",
+        "game/trilogy/s1_obj_slz.c",
+        "game/trilogy/s1_obj_syz.c",
+        "game/trilogy/s2_obj_arz.c",
+        "game/trilogy/s2_obj_boss.c",
+        "game/trilogy/s2_obj_cnz.c",
+        "game/trilogy/s2_obj_cpz.c",
+        "game/trilogy/s2_obj_dez.c",
+        "game/trilogy/s2_obj_ehz.c",
+        "game/trilogy/s2_obj_htz.c",
+        "game/trilogy/s2_obj_mcz.c",
+        "game/trilogy/s2_obj_mtz.c",
+        "game/trilogy/s2_obj_ooz.c",
+        "game/trilogy/s2_obj_scz.c",
+        "game/trilogy/s2_obj_wfz.c",
+        "game/trilogy/scd_audio.c",
+        "game/trilogy/scd_background.c",
+        "game/trilogy/scd_ccz.c",
+        "game/trilogy/scd_ccz_amy.c",
+        "game/trilogy/scd_ccz_badnik.c",
+        "game/trilogy/scd_ccz_boss.c",
+        "game/trilogy/scd_ccz_plat.c",
+        "game/trilogy/scd_disc.c",
+        "game/trilogy/scd_events.c",
+        "game/trilogy/scd_geometry.c",
+        "game/trilogy/scd_import.c",
+        "game/trilogy/scd_mmz.c",
+        "game/trilogy/scd_mmz_badnik.c",
+        "game/trilogy/scd_mmz_boss.c",
+        "game/trilogy/scd_mmz_gim.c",
+        "game/trilogy/scd_mmz_plat.c",
+        "game/trilogy/scd_mmz_trap.c",
+        "game/trilogy/scd_obj.c",
+        "game/trilogy/scd_pack.c",
+        "game/trilogy/scd_ppz.c",
+        "game/trilogy/scd_ppz_boss.c",
+        "game/trilogy/scd_qqz.c",
+        "game/trilogy/scd_qqz_badnik.c",
+        "game/trilogy/scd_qqz_boss.c",
+        "game/trilogy/scd_qqz_gim.c",
+        "game/trilogy/scd_resource.c",
+        "game/trilogy/scd_ssz.c",
+        "game/trilogy/scd_ssz_badnik.c",
+        "game/trilogy/scd_ssz_obj.c",
+        "game/trilogy/scd_ssz_race.c",
+        "game/trilogy/scd_time.c",
+        "game/trilogy/scd_ttz.c",
+        "game/trilogy/scd_ttz_badnik.c",
+        "game/trilogy/scd_ttz_blk.c",
+        "game/trilogy/scd_ttz_blk2.c",
+        "game/trilogy/scd_ttz_boss.c",
+        "game/trilogy/scd_ttz_gim.c",
+        "game/trilogy/scd_wwz.c",
+        "game/trilogy/scd_wwz_badnik.c",
+        "game/trilogy/scd_wwz_boss.c",
+        "game/trilogy/scd_wwz_gim.c",
+        "game/trilogy/scd_wwz_plat.c",
+        "game/trilogy/stage_pack_bank.c",
+        "game/trilogy/stage_pack_mods.c",
+        "game/trilogy/trilogy_core.c",
+        "game/trilogy/trilogy_dfall.c",
+        "game/trilogy/trilogy_extpal.c",
+        "game/trilogy/trilogy_flow.c",
+        "game/trilogy/trilogy_level.c",
+        "game/trilogy/trilogy_megamix_geometry.c",
+        "game/trilogy/trilogy_megamix_sprites.c",
+        "game/trilogy/trilogy_menu.c",
+        "game/trilogy/trilogy_mighty.c",
+        "game/trilogy/trilogy_mighty_presentation.c",
+        "game/trilogy/trilogy_music.c",
+        "game/trilogy/trilogy_obj.c",
+        "game/trilogy/trilogy_player.c",
+        "game/trilogy/trilogy_s1dle.c",
+        "game/trilogy/trilogy_s2dle.c",
+        "game/trilogy/trilogy_s2end.c",
+        "game/trilogy/trilogy_s2ss.c",
+        "game/trilogy/trilogy_save.c",
+        "game/trilogy/trilogy_save_journal.c",
+        "game/trilogy/trilogy_scdlevel.c",
+        "game/trilogy/trilogy_scdss.c",
+        "game/trilogy/trilogy_scdwarp.c",
+        "game/trilogy/trilogy_screen.c",
+        "game/trilogy/trilogy_shadow.c",
+        "game/trilogy/trilogy_signpost.c",
+        "game/trilogy/trilogy_ss.c",
+        "game/trilogy/trilogy_thumbs.c",
+        "game/trilogy/trilogy_titlecard.c",
+        "game/trilogy/trilogy_water.c"
+      ],
+      "includes": [
+        "game/common",
+        "game/trilogy",
+        "@engine@/runner/sound/smps",
+        "@engine@/external/m68k-recomp-core/runtime",
+        "@build@/@prefix@-kos-native",
+        "@build@/generated/scd-background"
+      ],
+      "libraries": [
+        "sonic3_vgm_music"
+      ],
+      "definitions": [
+        "S3_BUILD_VERSION=\"@version@\"",
+        "S3_SOUND_COMBINED=1"
+      ],
+      "state": {
+        "macro": "SONIC3_STATE_BUILD_ID",
+        "header": "sonic3_state_build.h"
+      },
+      "sound": {
+        "profile": "sound/clone-profile.json",
+        "generation": "sound/generation.json",
+        "definitions": [
+          "S3_CLONE_DRIVER=1"
+        ]
+      },
+      "generators": [
+        {
+          "outputs": [
+            "@build@/@prefix@-kos-native/sonic3_kos_native_module.c",
+            "@build@/@prefix@-kos-native/sonic3_kos_native_part00.c",
+            "@build@/@prefix@-kos-native/sonic3_kos_native_part01.c",
+            "@build@/@prefix@-kos-native/sonic3_kos_native_part02.c",
+            "@build@/@prefix@-kos-native/sonic3_kos_native_part03.c",
+            "@build@/@prefix@-kos-native/sonic3_kos_native_part04.c",
+            "@build@/@prefix@-kos-native/sonic3_kos_native_part05.c",
+            "@build@/@prefix@-kos-native/sonic3_kos_native_part06.c",
+            "@build@/@prefix@-kos-native/sonic3_kos_native_part07.c",
+            "@build@/@prefix@-kos-native/sonic3_kos_native_part08.c",
+            "@build@/@prefix@-kos-native/sonic3_kos_native_part09.c",
+            "@build@/@prefix@-kos-native/sonic3_kos_native_part10.c",
+            "@build@/@prefix@-kos-native/sonic3_kos_native_part11.c",
+            "@build@/@prefix@-kos-native/sonic3_kos_native_part12.c",
+            "@build@/@prefix@-kos-native/sonic3_kos_native_part13.c",
+            "@build@/@prefix@-kos-native/sonic3_kos_native_part14.c",
+            "@build@/@prefix@-kos-native/sonic3_kos_native_part15.c",
+            "@build@/@prefix@-kos-native/sonic3_kos_native_part16.c",
+            "@build@/@prefix@-kos-native/sonic3_kos_native_part17.c",
+            "@build@/@prefix@-kos-native/sonic3_kos_native_part18.c",
+            "@build@/@prefix@-kos-native/sonic3_kos_native_part19.c",
+            "@build@/@prefix@-kos-native/sonic3_kos_native_part20.c",
+            "@build@/@prefix@-kos-native/sonic3_kos_native_part21.c",
+            "@build@/@prefix@-kos-native/sonic3_kos_native_part22.c",
+            "@build@/@prefix@-kos-native/sonic3_kos_native_part23.c",
+            "@build@/@prefix@-kos-native/sonic3_kos_native_part24.c",
+            "@build@/@prefix@-kos-native/sonic3_kos_native_part25.c",
+            "@build@/@prefix@-kos-native/sonic3_kos_native_part26.c",
+            "@build@/@prefix@-kos-native/sonic3_kos_native_part27.c",
+            "@build@/@prefix@-kos-native/sonic3_kos_native_part28.c",
+            "@build@/@prefix@-kos-native/sonic3_kos_native_part29.c",
+            "@build@/@prefix@-kos-native/sonic3_kos_native_part30.c",
+            "@build@/@prefix@-kos-native/sonic3_kos_native_part31.c",
+            "@build@/@prefix@-kos-native/sonic3_kos_native.h"
+          ],
+          "command": [
+            "@python@",
+            "-B",
+            "@title@/tools/gen_kos_native.py",
+            "--compiler",
+            "$<TARGET_FILE:M68kStepRecomp>",
+            "--rom",
+            "@rom@",
+            "--out",
+            "@build@/@prefix@-kos-native",
+            "--mode",
+            "sonic3k"
+          ],
+          "dependencies": [
+            "@rom@",
+            "tools/gen_kos_native.py"
+          ],
+          "tools": [
+            "M68kStepRecomp"
+          ]
+        },
+        {
+          "outputs": [
+            "@build@/generated/scd-background/scd_background_profiles.inc",
+            "@build@/generated/scd-background/scd_background_profiles.manifest.json"
+          ],
+          "command": [
+            "@python@",
+            "-B",
+            "@title@/tools/trilogy/scd_background_generate.py",
+            "--source",
+            "@title@/game/trilogy/background-source",
+            "--out",
+            "@build@/generated/scd-background/scd_background_profiles.inc"
+          ],
+          "dependencies": [
+            "tools/trilogy/scd_background_generate.py",
+            "game/trilogy/background-source/src/TBL0.C",
+            "game/trilogy/background-source/src/ETC.C",
+            "game/trilogy/background-source/src/R1/SCR11A.C",
+            "game/trilogy/background-source/src/R1/SCR11B.C",
+            "game/trilogy/background-source/src/R1/SCR11C.C",
+            "game/trilogy/background-source/src/R1/SCR11D.C",
+            "game/trilogy/background-source/src/R1/SCR12A.C",
+            "game/trilogy/background-source/src/R1/SCR12B.C",
+            "game/trilogy/background-source/src/R1/SCR12C.C",
+            "game/trilogy/background-source/src/R1/SCR12D.C",
+            "game/trilogy/background-source/src/R1/SCR13C.C",
+            "game/trilogy/background-source/src/R1/SCR13D.C",
+            "game/trilogy/background-source/src/R3/SCR31A.C",
+            "game/trilogy/background-source/src/R3/SCR31B.C",
+            "game/trilogy/background-source/src/R3/SCR31C.C",
+            "game/trilogy/background-source/src/R3/SCR31D.C",
+            "game/trilogy/background-source/src/R3/SCR32A.C",
+            "game/trilogy/background-source/src/R3/SCR32B.C",
+            "game/trilogy/background-source/src/R3/SCR32C.C",
+            "game/trilogy/background-source/src/R3/SCR32D.C",
+            "game/trilogy/background-source/src/R3/SCR33C.C",
+            "game/trilogy/background-source/src/R3/SCR33D.C",
+            "game/trilogy/background-source/src/R4/SCR41A.C",
+            "game/trilogy/background-source/src/R4/SCR41B.C",
+            "game/trilogy/background-source/src/R4/SCR41C.C",
+            "game/trilogy/background-source/src/R4/SCR41D.C",
+            "game/trilogy/background-source/src/R4/SCR42A.C",
+            "game/trilogy/background-source/src/R4/SCR42C.C",
+            "game/trilogy/background-source/src/R4/SCR43C.C",
+            "game/trilogy/background-source/src/R4/SCR43D.C",
+            "game/trilogy/background-source/src/R4/SCRCHK4.C",
+            "game/trilogy/background-source/src/R4/SCREW_A.C",
+            "game/trilogy/background-source/src/R4/SCREW_C.C",
+            "game/trilogy/background-source/src/R5/SCR51A.C",
+            "game/trilogy/background-source/src/R5/SCR51B.C",
+            "game/trilogy/background-source/src/R5/SCR51C.C",
+            "game/trilogy/background-source/src/R5/SCR51D.C",
+            "game/trilogy/background-source/src/R5/SCR52A.C",
+            "game/trilogy/background-source/src/R5/SCR52B.C",
+            "game/trilogy/background-source/src/R5/SCR52C.C",
+            "game/trilogy/background-source/src/R5/SCR52D.C",
+            "game/trilogy/background-source/src/R5/SCR53C.C",
+            "game/trilogy/background-source/src/R5/SCR53D.C",
+            "game/trilogy/background-source/src/R6/SCR61A.C",
+            "game/trilogy/background-source/src/R6/SCR61B.C",
+            "game/trilogy/background-source/src/R6/SCR61C.C",
+            "game/trilogy/background-source/src/R6/SCR61D.C",
+            "game/trilogy/background-source/src/R6/SCR62A.C",
+            "game/trilogy/background-source/src/R6/SCR62B.C",
+            "game/trilogy/background-source/src/R6/SCR62C.C",
+            "game/trilogy/background-source/src/R6/SCR62D.C",
+            "game/trilogy/background-source/src/R6/SCR63C.C",
+            "game/trilogy/background-source/src/R6/SCR63D.C",
+            "game/trilogy/background-source/src/R7/SCR71A.C",
+            "game/trilogy/background-source/src/R7/SCR71B.C",
+            "game/trilogy/background-source/src/R7/SCR71C.C",
+            "game/trilogy/background-source/src/R7/SCR71D.C",
+            "game/trilogy/background-source/src/R7/SCR72A.C",
+            "game/trilogy/background-source/src/R7/SCR72B.C",
+            "game/trilogy/background-source/src/R7/SCR72C.C",
+            "game/trilogy/background-source/src/R7/SCR72D.C",
+            "game/trilogy/background-source/src/R7/SCR73C.C",
+            "game/trilogy/background-source/src/R7/SCR73D.C",
+            "game/trilogy/background-source/src/R8/SCR81A.C",
+            "game/trilogy/background-source/src/R8/SCR81B.C",
+            "game/trilogy/background-source/src/R8/SCR81C.C",
+            "game/trilogy/background-source/src/R8/SCR81D.C",
+            "game/trilogy/background-source/src/R8/SCR82A.C",
+            "game/trilogy/background-source/src/R8/SCR82B.C",
+            "game/trilogy/background-source/src/R8/SCR82C.C",
+            "game/trilogy/background-source/src/R8/SCR82D.C",
+            "game/trilogy/background-source/src/R8/SCR83C.C",
+            "game/trilogy/background-source/src/R8/SCR83D.C",
+            "game/trilogy/background-source/src/R8/SCRCHK8.C"
+          ]
+        }
+      ],
+      "dependencies": [
+        {
+          "target": "scd_pack_validate",
+          "platform": "desktop"
+        }
+      ],
+      "source_definitions": [
+        {
+          "source": "game/trilogy/scd_import.c",
+          "definitions": [
+            "S3_CD_IMPORT_SOURCE=\"tools/import_sonic_cd.py\"",
+            "S3_ROM_IMPORT_SOURCE=\"tools/import_campaign.py\"",
+            "S3_CD_IMPORT_VALIDATOR=\"scd_pack_validate@exe@\""
+          ]
+        }
+      ],
+      "resources": [
+        {
+          "source": "tools/build_megamix_pack.py",
+          "destination": "tools/build_megamix_pack.py"
+        },
+        {
+          "source": "tools/build_sonic_cd_pack.py",
+          "destination": "tools/build_sonic_cd_pack.py"
+        },
+        {
+          "source": "tools/build_stage_pack.py",
+          "destination": "tools/build_stage_pack.py"
+        },
+        {
+          "source": "tools/campaign_builder_entry.py",
+          "destination": "tools/campaign_builder_entry.py"
+        },
+        {
+          "source": "tools/custom_smps.py",
+          "destination": "tools/custom_smps.py"
+        },
+        {
+          "source": "tools/custom_vgm.py",
+          "destination": "tools/custom_vgm.py"
+        },
+        {
+          "source": "tools/import_campaign.py",
+          "destination": "tools/import_campaign.py"
+        },
+        {
+          "source": "tools/import_cd_sound_donor.py",
+          "destination": "tools/import_cd_sound_donor.py"
+        },
+        {
+          "source": "tools/import_custom_music.py",
+          "destination": "tools/import_custom_music.py"
+        },
+        {
+          "source": "tools/import_sonic_cd.py",
+          "destination": "tools/import_sonic_cd.py"
+        },
+        {
+          "source": "tools/import_sound_donor.py",
+          "destination": "tools/import_sound_donor.py"
+        },
+        {
+          "source": "tools/split_campaign_packs.py",
+          "destination": "tools/split_campaign_packs.py"
+        },
+        {
+          "source": "tools/trilogy/act3_numeral.py",
+          "destination": "tools/trilogy/act3_numeral.py"
+        },
+        {
+          "source": "tools/trilogy/build_bank.py",
+          "destination": "tools/trilogy/build_bank.py"
+        },
+        {
+          "source": "tools/trilogy/export_syms.py",
+          "destination": "tools/trilogy/export_syms.py"
+        },
+        {
+          "source": "tools/trilogy/hooksites.py",
+          "destination": "tools/trilogy/hooksites.py"
+        },
+        {
+          "source": "tools/trilogy/knux_walldash.py",
+          "destination": "tools/trilogy/knux_walldash.py"
+        },
+        {
+          "source": "tools/trilogy/mdcodecs.py",
+          "destination": "tools/trilogy/mdcodecs.py"
+        },
+        {
+          "source": "tools/trilogy/owned_rom.py",
+          "destination": "tools/trilogy/owned_rom.py"
+        },
+        {
+          "source": "tools/trilogy/s1_music.py",
+          "destination": "tools/trilogy/s1_music.py"
+        },
+        {
+          "source": "tools/trilogy/s1_objects.py",
+          "destination": "tools/trilogy/s1_objects.py"
+        },
+        {
+          "source": "tools/trilogy/s2_dac.py",
+          "destination": "tools/trilogy/s2_dac.py"
+        },
+        {
+          "source": "tools/trilogy/s2_ending.py",
+          "destination": "tools/trilogy/s2_ending.py"
+        },
+        {
+          "source": "tools/trilogy/s2_level.py",
+          "destination": "tools/trilogy/s2_level.py"
+        },
+        {
+          "source": "tools/trilogy/s2_music.py",
+          "destination": "tools/trilogy/s2_music.py"
+        },
+        {
+          "source": "tools/trilogy/s2_objects.py",
+          "destination": "tools/trilogy/s2_objects.py"
+        },
+        {
+          "source": "tools/trilogy/s2_sfx.py",
+          "destination": "tools/trilogy/s2_sfx.py"
+        },
+        {
+          "source": "tools/trilogy/s2_special.py",
+          "destination": "tools/trilogy/s2_special.py"
+        },
+        {
+          "source": "tools/trilogy/s3k_driver.py",
+          "destination": "tools/trilogy/s3k_driver.py"
+        },
+        {
+          "source": "tools/trilogy/scd_background_generate.py",
+          "destination": "tools/trilogy/scd_background_generate.py"
+        },
+        {
+          "source": "tools/trilogy/scd_iso.py",
+          "destination": "tools/trilogy/scd_iso.py"
+        },
+        {
+          "source": "tools/trilogy/scd_level.py",
+          "destination": "tools/trilogy/scd_level.py"
+        },
+        {
+          "source": "tools/trilogy/scd_media.py",
+          "destination": "tools/trilogy/scd_media.py"
+        },
+        {
+          "source": "tools/trilogy/scd_mmd.py",
+          "destination": "tools/trilogy/scd_mmd.py"
+        },
+        {
+          "source": "tools/trilogy/scd_resource.py",
+          "destination": "tools/trilogy/scd_resource.py"
+        },
+        {
+          "source": "tools/trilogy/scd_sfx.py",
+          "destination": "tools/trilogy/scd_sfx.py"
+        },
+        {
+          "source": "tools/trilogy/scd_special.py",
+          "destination": "tools/trilogy/scd_special.py"
+        },
+        {
+          "source": "tools/trilogy/tilepack.py",
+          "destination": "tools/trilogy/tilepack.py"
+        },
+        {
+          "source": "tools/megamix/geometry.py",
+          "destination": "tools/megamix/geometry.py"
+        },
+        {
+          "source": "tools/megamix/mighty.py",
+          "destination": "tools/megamix/mighty.py"
+        },
+        {
+          "source": "tools/megamix/objects.py",
+          "destination": "tools/megamix/objects.py"
+        },
+        {
+          "source": "tools/megamix/presentation.py",
+          "destination": "tools/megamix/presentation.py"
+        },
+        {
+          "source": "tools/megamix/preview.py",
+          "destination": "tools/megamix/preview.py"
+        },
+        {
+          "source": "tools/megamix/reference.py",
+          "destination": "tools/megamix/reference.py"
+        },
+        {
+          "source": "tools/megamix/signpost.py",
+          "destination": "tools/megamix/signpost.py"
+        },
+        {
+          "source": "tools/megamix/v3_rom.py",
+          "destination": "tools/megamix/v3_rom.py"
+        },
+        {
+          "source": "tools/trilogy/data",
+          "destination": "tools/trilogy/data"
+        },
+        {
+          "source": "@engine@/tools/segacd/owned_media.py",
+          "destination": "tools/segacd/owned_media.py"
+        },
+        {
+          "source": "@engine@/tools/segacd/disc_image.py",
+          "destination": "tools/segacd/disc_image.py"
+        },
+        {
+          "source": "@engine@/tools/segacd/sgcd_owned_extract.py",
+          "destination": "tools/segacd/sgcd_owned_extract.py"
+        },
+        {
+          "source": "docs/CLONE_DRIVER_NOTICES.txt",
+          "destination": "CLONE_DRIVER_NOTICES.txt"
+        }
+      ],
+      "source_options": [
+        {
+          "source": "game/trilogy/scd_background.c",
+          "options": [
+            "$<$<C_COMPILER_ID:GNU,Clang,AppleClang>:-fwrapv>"
+          ]
+        }
+      ]
+    },
+    {
+      "target": "SonicAndKnucklesRecomp",
+      "name": "Sonic & Knuckles",
+      "prefix": "sandk",
+      "game": "game/sandk",
+      "rom": "sandk.bin",
+      "cover": "boxart-sonick.tga",
+      "cover_name": "boxart-sonick.tga",
+      "debug_port": 4388,
+      "sha256": true,
+      "sources": [
+        "game/sandk/sandk_spec.c",
+        "game/common/sonic3_video.c",
+        "game/common/sonic3_gameplay.c",
+        "game/common/sonic3_restoration.c",
+        "game/common/sonic3_state.c",
+        "game/common/sonic3_sound_driver.c",
+        "game/common/sonic3_sound_mods.c",
+        "game/common/sonic3_sound_profile.c",
+        "game/common/sonic3_sound_themes.c",
+        "game/common/sonic3_theme_mods.c",
+        "game/common/sonic3_cd_themes.c",
+        "game/common/sonic3_kos.c",
+        "@engine@/runner/sound/smps/sonic3_sound_assets.c",
+        "@engine@/runner/sound/smps/sonic3_sound_sequences.c",
+        "@engine@/runner/sound/smps/sonic3_sound_pcm.c",
+        "@engine@/runner/sound/smps/sonic3_prototype_pcm.c",
+        "@engine@/runner/sound/smps/sonic3_sound_legacy.c",
+        "@engine@/external/m68k-recomp-core/runtime/m68k_step.c",
+        "game/common/sonic3_knuckles_army.c",
+        "game/common/sonic3_knuckles_art.c",
+        "game/common/sonic3_knuckles_title.c",
+        "game/common/sonic3_knuckles_menu.c",
+        "game/common/sonic3_title_art.c",
+        "game/common/sonic3_mods.c",
+        "game/trilogy/scd_import.c"
+      ],
+      "includes": [
+        "game/common",
+        "game/trilogy",
+        "@engine@/runner/sound/smps",
+        "@engine@/external/m68k-recomp-core/runtime",
+        "@build@/@prefix@-kos-native",
+        "@build@/generated/scd-background"
+      ],
+      "libraries": [
+        "sonic3_vgm_music"
+      ],
+      "definitions": [
+        "S3_BUILD_VERSION=\"@version@\""
+      ],
+      "state": {
+        "macro": "SONIC3_STATE_BUILD_ID",
+        "header": "sonic3_state_build.h"
+      },
+      "sound": {
+        "profile": "sound/clone-profile.json",
+        "generation": "sound/generation.json",
+        "definitions": [
+          "S3_CLONE_DRIVER=1"
+        ]
+      },
+      "generators": [
+        {
+          "outputs": [
+            "@build@/@prefix@-kos-native/sonic3_kos_native_module.c",
+            "@build@/@prefix@-kos-native/sonic3_kos_native_part00.c",
+            "@build@/@prefix@-kos-native/sonic3_kos_native_part01.c",
+            "@build@/@prefix@-kos-native/sonic3_kos_native_part02.c",
+            "@build@/@prefix@-kos-native/sonic3_kos_native_part03.c",
+            "@build@/@prefix@-kos-native/sonic3_kos_native_part04.c",
+            "@build@/@prefix@-kos-native/sonic3_kos_native_part05.c",
+            "@build@/@prefix@-kos-native/sonic3_kos_native_part06.c",
+            "@build@/@prefix@-kos-native/sonic3_kos_native_part07.c",
+            "@build@/@prefix@-kos-native/sonic3_kos_native_part08.c",
+            "@build@/@prefix@-kos-native/sonic3_kos_native_part09.c",
+            "@build@/@prefix@-kos-native/sonic3_kos_native_part10.c",
+            "@build@/@prefix@-kos-native/sonic3_kos_native_part11.c",
+            "@build@/@prefix@-kos-native/sonic3_kos_native_part12.c",
+            "@build@/@prefix@-kos-native/sonic3_kos_native_part13.c",
+            "@build@/@prefix@-kos-native/sonic3_kos_native_part14.c",
+            "@build@/@prefix@-kos-native/sonic3_kos_native_part15.c",
+            "@build@/@prefix@-kos-native/sonic3_kos_native_part16.c",
+            "@build@/@prefix@-kos-native/sonic3_kos_native_part17.c",
+            "@build@/@prefix@-kos-native/sonic3_kos_native_part18.c",
+            "@build@/@prefix@-kos-native/sonic3_kos_native_part19.c",
+            "@build@/@prefix@-kos-native/sonic3_kos_native_part20.c",
+            "@build@/@prefix@-kos-native/sonic3_kos_native_part21.c",
+            "@build@/@prefix@-kos-native/sonic3_kos_native_part22.c",
+            "@build@/@prefix@-kos-native/sonic3_kos_native_part23.c",
+            "@build@/@prefix@-kos-native/sonic3_kos_native_part24.c",
+            "@build@/@prefix@-kos-native/sonic3_kos_native_part25.c",
+            "@build@/@prefix@-kos-native/sonic3_kos_native_part26.c",
+            "@build@/@prefix@-kos-native/sonic3_kos_native_part27.c",
+            "@build@/@prefix@-kos-native/sonic3_kos_native_part28.c",
+            "@build@/@prefix@-kos-native/sonic3_kos_native_part29.c",
+            "@build@/@prefix@-kos-native/sonic3_kos_native_part30.c",
+            "@build@/@prefix@-kos-native/sonic3_kos_native_part31.c",
+            "@build@/@prefix@-kos-native/sonic3_kos_native.h"
+          ],
+          "command": [
+            "@python@",
+            "-B",
+            "@title@/tools/gen_kos_native.py",
+            "--compiler",
+            "$<TARGET_FILE:M68kStepRecomp>",
+            "--rom",
+            "@rom@",
+            "--out",
+            "@build@/@prefix@-kos-native",
+            "--mode",
+            "sandk"
+          ],
+          "dependencies": [
+            "@rom@",
+            "tools/gen_kos_native.py"
+          ],
+          "tools": [
+            "M68kStepRecomp"
+          ]
+        }
+      ],
+      "dependencies": [
+        {
+          "target": "scd_pack_validate",
+          "platform": "desktop"
+        }
+      ],
+      "source_definitions": [
+        {
+          "source": "game/trilogy/scd_import.c",
+          "definitions": [
+            "S3_CD_IMPORT_SOURCE=\"tools/import_sonic_cd.py\"",
+            "S3_ROM_IMPORT_SOURCE=\"tools/import_campaign.py\"",
+            "S3_CD_IMPORT_VALIDATOR=\"scd_pack_validate@exe@\""
+          ]
+        }
+      ],
+      "resources": [
+        {
+          "source": "tools/build_megamix_pack.py",
+          "destination": "tools/build_megamix_pack.py"
+        },
+        {
+          "source": "tools/build_sonic_cd_pack.py",
+          "destination": "tools/build_sonic_cd_pack.py"
+        },
+        {
+          "source": "tools/build_stage_pack.py",
+          "destination": "tools/build_stage_pack.py"
+        },
+        {
+          "source": "tools/campaign_builder_entry.py",
+          "destination": "tools/campaign_builder_entry.py"
+        },
+        {
+          "source": "tools/custom_smps.py",
+          "destination": "tools/custom_smps.py"
+        },
+        {
+          "source": "tools/custom_vgm.py",
+          "destination": "tools/custom_vgm.py"
+        },
+        {
+          "source": "tools/import_campaign.py",
+          "destination": "tools/import_campaign.py"
+        },
+        {
+          "source": "tools/import_cd_sound_donor.py",
+          "destination": "tools/import_cd_sound_donor.py"
+        },
+        {
+          "source": "tools/import_custom_music.py",
+          "destination": "tools/import_custom_music.py"
+        },
+        {
+          "source": "tools/import_sonic_cd.py",
+          "destination": "tools/import_sonic_cd.py"
+        },
+        {
+          "source": "tools/import_sound_donor.py",
+          "destination": "tools/import_sound_donor.py"
+        },
+        {
+          "source": "tools/split_campaign_packs.py",
+          "destination": "tools/split_campaign_packs.py"
+        },
+        {
+          "source": "tools/trilogy/act3_numeral.py",
+          "destination": "tools/trilogy/act3_numeral.py"
+        },
+        {
+          "source": "tools/trilogy/build_bank.py",
+          "destination": "tools/trilogy/build_bank.py"
+        },
+        {
+          "source": "tools/trilogy/export_syms.py",
+          "destination": "tools/trilogy/export_syms.py"
+        },
+        {
+          "source": "tools/trilogy/hooksites.py",
+          "destination": "tools/trilogy/hooksites.py"
+        },
+        {
+          "source": "tools/trilogy/knux_walldash.py",
+          "destination": "tools/trilogy/knux_walldash.py"
+        },
+        {
+          "source": "tools/trilogy/mdcodecs.py",
+          "destination": "tools/trilogy/mdcodecs.py"
+        },
+        {
+          "source": "tools/trilogy/owned_rom.py",
+          "destination": "tools/trilogy/owned_rom.py"
+        },
+        {
+          "source": "tools/trilogy/s1_music.py",
+          "destination": "tools/trilogy/s1_music.py"
+        },
+        {
+          "source": "tools/trilogy/s1_objects.py",
+          "destination": "tools/trilogy/s1_objects.py"
+        },
+        {
+          "source": "tools/trilogy/s2_dac.py",
+          "destination": "tools/trilogy/s2_dac.py"
+        },
+        {
+          "source": "tools/trilogy/s2_ending.py",
+          "destination": "tools/trilogy/s2_ending.py"
+        },
+        {
+          "source": "tools/trilogy/s2_level.py",
+          "destination": "tools/trilogy/s2_level.py"
+        },
+        {
+          "source": "tools/trilogy/s2_music.py",
+          "destination": "tools/trilogy/s2_music.py"
+        },
+        {
+          "source": "tools/trilogy/s2_objects.py",
+          "destination": "tools/trilogy/s2_objects.py"
+        },
+        {
+          "source": "tools/trilogy/s2_sfx.py",
+          "destination": "tools/trilogy/s2_sfx.py"
+        },
+        {
+          "source": "tools/trilogy/s2_special.py",
+          "destination": "tools/trilogy/s2_special.py"
+        },
+        {
+          "source": "tools/trilogy/s3k_driver.py",
+          "destination": "tools/trilogy/s3k_driver.py"
+        },
+        {
+          "source": "tools/trilogy/scd_background_generate.py",
+          "destination": "tools/trilogy/scd_background_generate.py"
+        },
+        {
+          "source": "tools/trilogy/scd_iso.py",
+          "destination": "tools/trilogy/scd_iso.py"
+        },
+        {
+          "source": "tools/trilogy/scd_level.py",
+          "destination": "tools/trilogy/scd_level.py"
+        },
+        {
+          "source": "tools/trilogy/scd_media.py",
+          "destination": "tools/trilogy/scd_media.py"
+        },
+        {
+          "source": "tools/trilogy/scd_mmd.py",
+          "destination": "tools/trilogy/scd_mmd.py"
+        },
+        {
+          "source": "tools/trilogy/scd_resource.py",
+          "destination": "tools/trilogy/scd_resource.py"
+        },
+        {
+          "source": "tools/trilogy/scd_sfx.py",
+          "destination": "tools/trilogy/scd_sfx.py"
+        },
+        {
+          "source": "tools/trilogy/scd_special.py",
+          "destination": "tools/trilogy/scd_special.py"
+        },
+        {
+          "source": "tools/trilogy/tilepack.py",
+          "destination": "tools/trilogy/tilepack.py"
+        },
+        {
+          "source": "tools/megamix/geometry.py",
+          "destination": "tools/megamix/geometry.py"
+        },
+        {
+          "source": "tools/megamix/mighty.py",
+          "destination": "tools/megamix/mighty.py"
+        },
+        {
+          "source": "tools/megamix/objects.py",
+          "destination": "tools/megamix/objects.py"
+        },
+        {
+          "source": "tools/megamix/presentation.py",
+          "destination": "tools/megamix/presentation.py"
+        },
+        {
+          "source": "tools/megamix/preview.py",
+          "destination": "tools/megamix/preview.py"
+        },
+        {
+          "source": "tools/megamix/reference.py",
+          "destination": "tools/megamix/reference.py"
+        },
+        {
+          "source": "tools/megamix/signpost.py",
+          "destination": "tools/megamix/signpost.py"
+        },
+        {
+          "source": "tools/megamix/v3_rom.py",
+          "destination": "tools/megamix/v3_rom.py"
+        },
+        {
+          "source": "tools/trilogy/data",
+          "destination": "tools/trilogy/data"
+        },
+        {
+          "source": "@engine@/tools/segacd/owned_media.py",
+          "destination": "tools/segacd/owned_media.py"
+        },
+        {
+          "source": "@engine@/tools/segacd/disc_image.py",
+          "destination": "tools/segacd/disc_image.py"
+        },
+        {
+          "source": "@engine@/tools/segacd/sgcd_owned_extract.py",
+          "destination": "tools/segacd/sgcd_owned_extract.py"
+        },
+        {
+          "source": "docs/CLONE_DRIVER_NOTICES.txt",
+          "destination": "CLONE_DRIVER_NOTICES.txt"
+        }
+      ]
+    }
+  ],
+  "release": {
+    "repository": "mstan/Sonic3AndKnucklesRecomp",
+    "notice": "docs/CLONE_DRIVER_NOTICES.txt"
+  },
+  "distribution": {
+    "python_tools": [
+      {
+        "name": "S3KCampaignBuilder",
+        "entrypoint": "tools/campaign_builder_entry.py",
+        "import_roots": [
+          "tools"
+        ],
+        "hidden_imports": [
+          "PIL.Image",
+          "PIL.PngImagePlugin"
+        ],
+        "packages": [
+          "Pillow"
+        ],
+        "licenses_destination": "licenses/campaign-builder",
+        "resources": [
+          {
+            "source": "tools/import_campaign.py",
+            "destination": "tools/import_campaign.py"
+          },
+          {
+            "source": "tools/import_sound_donor.py",
+            "destination": "tools/import_sound_donor.py"
+          },
+          {
+            "source": "tools/import_custom_music.py",
+            "destination": "tools/import_custom_music.py"
+          },
+          {
+            "source": "tools/custom_smps.py",
+            "destination": "tools/custom_smps.py"
+          },
+          {
+            "source": "tools/custom_vgm.py",
+            "destination": "tools/custom_vgm.py"
+          },
+          {
+            "source": "tools/import_cd_sound_donor.py",
+            "destination": "tools/import_cd_sound_donor.py"
+          },
+          {
+            "source": "tools/build_stage_pack.py",
+            "destination": "tools/build_stage_pack.py"
+          },
+          {
+            "source": "tools/split_campaign_packs.py",
+            "destination": "tools/split_campaign_packs.py"
+          },
+          {
+            "source": "tools/build_megamix_pack.py",
+            "destination": "tools/build_megamix_pack.py"
+          },
+          {
+            "source": "tools/import_sonic_cd.py",
+            "destination": "tools/import_sonic_cd.py"
+          },
+          {
+            "source": "tools/build_sonic_cd_pack.py",
+            "destination": "tools/build_sonic_cd_pack.py"
+          },
+          {
+            "source": "tools/trilogy",
+            "destination": "tools/trilogy",
+            "extensions": [
+              ".py",
+              ".json",
+              ".txt",
+              ".png"
+            ]
+          },
+          {
+            "source": "tools/megamix",
+            "destination": "tools/megamix",
+            "extensions": [
+              ".py",
+              ".json",
+              ".txt",
+              ".png"
+            ]
+          },
+          {
+            "source": "@engine@/tools/segacd/owned_media.py",
+            "destination": "tools/segacd/owned_media.py"
+          },
+          {
+            "source": "@engine@/tools/segacd/disc_image.py",
+            "destination": "tools/segacd/disc_image.py"
+          },
+          {
+            "source": "@engine@/tools/segacd/sgcd_owned_extract.py",
+            "destination": "tools/segacd/sgcd_owned_extract.py"
+          }
+        ]
+      }
+    ],
+    "resources": [
+      {
+        "source": "@build@/bin/scd_pack_validate@exe@",
+        "destination": "scd_pack_validate@exe@"
+      }
+    ]
+  }
+}
