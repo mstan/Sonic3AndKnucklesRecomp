@@ -525,6 +525,8 @@ foreach(_game_target Sonic3Recomp Sonic3KRecomp SonicAndKnucklesRecomp)
         COMMAND "${CMAKE_COMMAND}" -E make_directory "$<TARGET_FILE_DIR:${_game_target}>/tools/trilogy" "$<TARGET_FILE_DIR:${_game_target}>/tools/segacd"
         COMMAND "${CMAKE_COMMAND}" -E copy_if_different ${_s3_import_scripts} "$<TARGET_FILE_DIR:${_game_target}>/tools"
         COMMAND "${CMAKE_COMMAND}" -E copy_if_different ${_s3_trilogy_scripts} "$<TARGET_FILE_DIR:${_game_target}>/tools/trilogy"
+        COMMAND "${CMAKE_COMMAND}" -E copy_directory "${CMAKE_SOURCE_DIR}/tools/trilogy/data" "$<TARGET_FILE_DIR:${_game_target}>/tools/trilogy/data"
+        COMMAND "${CMAKE_COMMAND}" -E copy_directory "${CMAKE_SOURCE_DIR}/tools/megamix" "$<TARGET_FILE_DIR:${_game_target}>/tools/megamix"
         COMMAND "${CMAKE_COMMAND}" -E copy_if_different
             "${RECOMP_ROOT}/tools/segacd/owned_media.py" "${RECOMP_ROOT}/tools/segacd/disc_image.py" "${RECOMP_ROOT}/tools/segacd/sgcd_owned_extract.py"
             "$<TARGET_FILE_DIR:${_game_target}>/tools/segacd"
