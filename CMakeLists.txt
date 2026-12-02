@@ -50,27 +50,13 @@ endif()
 set(RUNNER_ROOT "${RECOMP_ROOT}/runner")
 include("${RECOMP_ROOT}/cmake/GenesisBuildProfile.cmake" OPTIONAL)
 
-option(GENESIS_Z80_RECOMP
-    "Run a Genesis sound Z80 through a flat statically-recompiled backend" OFF)
-set(GENESIS_Z80_AOT_SOURCE "" CACHE FILEPATH
-    "Generated <game>_step.c emitted by SmsRecomp --flat-step")
-set(Z80_RECOMP_CORE_ROOT "${RECOMP_ROOT}/external/z80-recomp-core")
-if(GENESIS_Z80_RECOMP)
-    if(NOT EXISTS "${Z80_RECOMP_CORE_ROOT}/include/sms_runtime.h")
-        message(FATAL_ERROR
-            "z80-recomp-core submodule is missing; run git submodule update --init --recursive")
-    endif()
-    if(NOT EXISTS "${GENESIS_Z80_AOT_SOURCE}")
-        message(FATAL_ERROR "GENESIS_Z80_AOT_SOURCE does not exist: ${GENESIS_Z80_AOT_SOURCE}")
-    endif()
-    get_filename_component(GENESIS_Z80_AOT_DIR "${GENESIS_Z80_AOT_SOURCE}" DIRECTORY)
-endif()
-
 set(SDL2_BUNDLED "${RUNNER_ROOT}/external/SDL2/SDL2-2.28.5")
 # SDL2 discovery. Windows pins the bundled VC devel package (NO_DEFAULT_PATH
 # keeps a stray MSYS2 SDL2 from leaking msys64 headers onto cl.exe). macOS/Linux
 # use the system/Homebrew SDL2 (Apple Silicon: /opt/homebrew).
-if(WIN32)
+if(ANDROID)
+    include("${RECOMP_ROOT}/cmake/GenesisRecompAndroid.cmake")
+elseif(WIN32)
     set(SDL2_DIR "${SDL2_BUNDLED}/cmake" CACHE PATH "" FORCE)
     find_package(SDL2 REQUIRED CONFIG NO_DEFAULT_PATH PATHS "${SDL2_DIR}")
 else()
@@ -92,6 +78,7 @@ endif()
 # The runner includes SDL as <SDL2/SDL.h> (the bundled Windows devel layout).
 # Homebrew's SDL2::SDL2 points the include dir *at* .../include/SDL2, so add
 # its parent so <SDL2/SDL.h> resolves the same way on every platform.
+if(NOT ANDROID)
 set(SDL2_PARENT_INCLUDE_DIRS "")
 foreach(_inc IN LISTS SDL2_INCLUDE_DIRS)
     get_filename_component(_inc_name "${_inc}" NAME)
@@ -100,6 +87,7 @@ foreach(_inc IN LISTS SDL2_INCLUDE_DIRS)
         list(APPEND SDL2_PARENT_INCLUDE_DIRS "${_inc_parent}")
     endif()
 endforeach()
+endif()
 
 # ---------------------------------------------------------------------------
 # YM2612 FM = vendored ymfm (Aaron Giles, BSD-3) behind the stable ym2612_*
@@ -125,20 +113,17 @@ target_link_libraries(sonic3_vgm_music PRIVATE sega-psg::core)
 # Prod-vs-debug TCP strip (see SonicTheHedgehogRecomp/CMakeLists.txt). ON keeps
 # the cmd_server TCP listener + frame_snapshots ring; OFF (release) swaps the
 # no-op stub and drops frame_snapshots so the shipped binary opens no port.
-option(GEN_ENABLE_TRACE
-    "Build the TCP cmd server + observability rings (frame_snapshots). OFF for release." ON)
 if(GEN_ENABLE_TRACE)
     add_compile_definitions(GEN_ENABLE_TRACE=1)
 endif()
 
-option(SONIC_REVERSE_DEBUG
-    "Tier-1 reverse-debug instrumentation (WRAM store ring; dev builds)" ON)
-option(GEN_DEV_TRACE
-    "Compile the dev chip/snd trace rings + dumps (NEVER in release builds)" OFF)
 option(GENESIS_BUILD_COSIM
     "Build the differential co-simulation targets (dev-only, never shipped)" OFF)
 
-set(COMMON_LIBS SDL2::SDL2main SDL2::SDL2)
+set(COMMON_LIBS SDL2::SDL2)
+if(NOT ANDROID AND TARGET SDL2::SDL2main)
+    list(APPEND COMMON_LIBS SDL2::SDL2main)
+endif()
 if(WIN32)
     list(APPEND COMMON_LIBS ws2_32 comdlg32)
 elseif(UNIX)
@@ -157,6 +142,13 @@ file(GLOB_RECURSE _state_inputs CONFIGURE_DEPENDS
     "${RECOMP_ROOT}/recompiler/src/*.c" "${RECOMP_ROOT}/recompiler/src/*.h"
     "${RECOMP_ROOT}/external/m68k-recomp-core/*.c" "${RECOMP_ROOT}/external/m68k-recomp-core/*.h")
 list(FILTER _state_inputs EXCLUDE REGEX "/(generated|skdisasm|external/SDL2)/")
+list(FILTER _state_inputs EXCLUDE REGEX "/trilogy/background-source/")
+list(APPEND _state_inputs
+    "${RECOMP_ROOT}/tools/z80/prepare.py" "${RECOMP_ROOT}/tools/z80/z80_recompile.c"
+    "${RECOMP_ROOT}/external/z80-recomp-core/src/z80_codegen.c"
+    "${RECOMP_ROOT}/external/z80-recomp-core/include/z80_ops.h")
+file(GLOB_RECURSE _z80_recipe_inputs CONFIGURE_DEPENDS "${CMAKE_SOURCE_DIR}/game/z80.json" "${CMAKE_SOURCE_DIR}/game/*/z80.json")
+list(APPEND _state_inputs ${_z80_recipe_inputs})
 list(SORT _state_inputs)
 set(_state_fingerprint "Sonic3-state-v1;${CMAKE_C_COMPILER_ID};${CMAKE_C_COMPILER_VERSION};${CMAKE_CXX_COMPILER_ID};${CMAKE_CXX_COMPILER_VERSION};${CMAKE_SIZEOF_VOID_P};${CMAKE_SYSTEM_NAME};${CMAKE_SYSTEM_PROCESSOR};${SONIC_REVERSE_DEBUG};${GEN_ENABLE_TRACE};${GEN_DEV_TRACE};${GENESIS_Z80_RECOMP};${CMAKE_C_FLAGS};${CMAKE_CXX_FLAGS}")
 foreach(_input IN LISTS _state_inputs)
@@ -188,7 +180,16 @@ genesisrecomp_runner_sources(RUNNER_SOURCES
     TRACE "${GEN_ENABLE_TRACE}" REVERSE_DEBUG "${SONIC_REVERSE_DEBUG}")
 
 function(add_recomp_mode TARGET PREFIX GAME_DIR ROM PORT_NATIVE PORT_ORACLE)
+    if(ANDROID AND GENESIS_ANDROID_TARGET AND NOT "${TARGET}" STREQUAL "${GENESIS_ANDROID_TARGET}")
+        return()
+    endif()
     set(GAME "${S3_GAME_ROOT}/${GAME_DIR}")
+    set(INPUT_ROM "${GAME}/${ROM}")
+    if(GENESIS_BUILD_ROM_${PREFIX})
+        set(INPUT_ROM "${GENESIS_BUILD_ROM_${PREFIX}}")
+    elseif(GENESIS_BUILD_ROM AND GENESIS_BUILD_ROM_PREFIX STREQUAL PREFIX)
+        set(INPUT_ROM "${GENESIS_BUILD_ROM}")
+    endif()
     set(NATIVE_GAME "${GAME}")
     set(_generation_options)
     if(S3_RETAINED_GENERATION_DIR)
@@ -204,27 +205,28 @@ function(add_recomp_mode TARGET PREFIX GAME_DIR ROM PORT_NATIVE PORT_ORACLE)
         endif()
         list(APPEND GENERATED_SOURCES "${_retained}/${PREFIX}_dispatch.c" "${_retained}/${PREFIX}_layout.c")
         set(GENERATED_SOURCES_CYCLES "${_retained}/${PREFIX}_cycles.c")
-    elseif(S3_CLONE_PROGRAM_DIR AND EXISTS "${GAME}/${ROM}")
+    elseif(S3_CLONE_PROGRAM_DIR AND EXISTS "${INPUT_ROM}")
         set(NATIVE_GAME "${CMAKE_BINARY_DIR}/clone-inputs/${PREFIX}")
         file(GLOB _clone_game_inputs CONFIGURE_DEPENDS "${GAME}/*.toml" "${GAME}/*.csv" "${GAME}/*.txt")
         set_property(DIRECTORY APPEND PROPERTY CMAKE_CONFIGURE_DEPENDS
-            ${_clone_game_inputs} "${GAME}/${ROM}"
+            ${_clone_game_inputs} "${INPUT_ROM}"
             "${RECOMP_ROOT}/tools/sonic_disassembly.py"
             "${S3_CLONE_PROGRAM_DIR}/program.json" "${S3_CLONE_PROGRAM_DIR}/clone-driver.bin")
         execute_process(COMMAND "${Python3_EXECUTABLE}" -B "${CMAKE_SOURCE_DIR}/tools/clone_driver/prepare_native.py"
-            --program "${S3_CLONE_PROGRAM_DIR}" --game "${GAME}" --engine "${RECOMP_ROOT}" --output "${NATIVE_GAME}"
+            --program "${S3_CLONE_PROGRAM_DIR}" --game "${GAME}" --rom "${INPUT_ROM}" --engine "${RECOMP_ROOT}" --output "${NATIVE_GAME}"
             RESULT_VARIABLE _clone_prepare_rc)
         if(NOT _clone_prepare_rc EQUAL 0)
             message(FATAL_ERROR "Unable to prepare ${PREFIX} sound software generation")
         endif()
         list(APPEND _generation_options
-            ROM_PATH "${GAME}/${ROM}"
+            ROM_PATH "${INPUT_ROM}"
             SOFTWARE_OVERLAY_ADDRESS 0x400000
             SOFTWARE_OVERLAY_FILE "${S3_CLONE_PROGRAM_DIR}/clone-driver.bin")
     endif()
     if(NOT S3_RETAINED_GENERATION_DIR)
         genesisrecomp_add_generated_sources(
             GENERATED_SOURCES "${PREFIX}" "${NATIVE_GAME}" "${ROM}"
+            Z80_RECIPE "${GAME}/z80.json"
             REVERSE_DEBUG "${SONIC_REVERSE_DEBUG}" ${_generation_options})
     endif()
     set(SHARED_SRC
@@ -291,7 +293,12 @@ function(add_recomp_mode TARGET PREFIX GAME_DIR ROM PORT_NATIVE PORT_ORACLE)
         find_package(Git REQUIRED)
         set(SCD_BG_SOURCE "${S3_GAME_ROOT}/trilogy/background-source")
         set(SCD_BG_OUTPUT "${CMAKE_CURRENT_BINARY_DIR}/generated/scd-background")
-        file(GLOB_RECURSE SCD_BG_INPUTS CONFIGURE_DEPENDS "${SCD_BG_SOURCE}/src/*.C")
+        if(NOT EXISTS "${SCD_BG_SOURCE}/.git" OR NOT EXISTS "${SCD_BG_SOURCE}/src/TBL0.C")
+            message(FATAL_ERROR "Missing Sonic CD background source submodule. Run git submodule update --init game/trilogy/background-source (or clone recursively).")
+        endif()
+        file(GLOB SCD_BG_INPUTS CONFIGURE_DEPENDS
+            "${SCD_BG_SOURCE}/src/TBL0.C" "${SCD_BG_SOURCE}/src/ETC.C"
+            "${SCD_BG_SOURCE}/src/R*/SCR*.C")
         add_custom_command(
             OUTPUT "${SCD_BG_OUTPUT}/scd_background_profiles.inc"
                    "${SCD_BG_OUTPUT}/scd_background_profiles.manifest.json"
@@ -334,15 +341,10 @@ function(add_recomp_mode TARGET PREFIX GAME_DIR ROM PORT_NATIVE PORT_ORACLE)
         "${CMAKE_SOURCE_DIR}/recomp-ui/src/common"
         "${NATIVE_GAME}"
     )
-    if(GENESIS_Z80_RECOMP)
-        list(APPEND INCLUDES_NATIVE
-            "${Z80_RECOMP_CORE_ROOT}/include"
-            "${GENESIS_Z80_AOT_DIR}")
-    endif()
 
     # Native â€” recompiled 68K + clean-room own backend (AGPL-free; no clown
     # link, no clown headers).
-    add_executable(${TARGET} ${SHARED_SRC})
+    genesisrecomp_add_program(${TARGET} ${SHARED_SRC})
     genesisrecomp_runner_target(${TARGET})
     if(GENERATED_SOURCES_TARGET)
         add_dependencies(${TARGET} ${GENERATED_SOURCES_TARGET})
@@ -476,6 +478,9 @@ foreach(_mode sonic3 sonic3k sandk)
     else()
         set(_target SonicAndKnucklesRecomp)
     endif()
+    if(NOT TARGET ${_target})
+        continue()
+    endif()
     configure_file(tools/release/build-info.json.in "release-${_mode}.json" @ONLY)
     file(GENERATE OUTPUT "$<TARGET_FILE_DIR:${_target}>/build-info-${_mode}.json"
         INPUT "${CMAKE_BINARY_DIR}/release-${_mode}.json" TARGET ${_target})
@@ -488,21 +493,46 @@ endforeach()
 # RECOMP_LAUNCHER.
 set(RECOMP_UI_ENABLE_MODS ON CACHE BOOL "Expose Sonic 3 family's opt-in built-in mods")
 include(${CMAKE_SOURCE_DIR}/recomp-ui/recomp_ui.cmake)
+if(TARGET Sonic3Recomp)
 recomp_target_launcher_ui(Sonic3Recomp
     CONSOLE genesis
     BOXART ${CMAKE_SOURCE_DIR}/boxart-sonic3.tga  BOXART_NAME boxart-sonic3.tga)
+endif()
+if(TARGET Sonic3KRecomp)
 recomp_target_launcher_ui(Sonic3KRecomp
     CONSOLE genesis
     BOXART ${CMAKE_SOURCE_DIR}/boxart-sonic3k.tga BOXART_NAME boxart-sonic3k.tga)
+endif()
+if(TARGET SonicAndKnucklesRecomp)
 recomp_target_launcher_ui(SonicAndKnucklesRecomp
     CONSOLE genesis
     BOXART ${CMAKE_SOURCE_DIR}/boxart-sonick.tga  BOXART_NAME boxart-sonick.tga)
+endif()
 
 # Public owned-disc conversion also needs its bounded graph validator when
 # tests/debugging are disabled in a release build.
+if(NOT ANDROID)
 add_executable(scd_pack_validate tools/scd_pack_validate.c
     game/trilogy/scd_resource.c game/trilogy/scd_pack.c)
 target_include_directories(scd_pack_validate PRIVATE "${CMAKE_SOURCE_DIR}/game/trilogy")
+set_target_properties(scd_pack_validate PROPERTIES RUNTIME_OUTPUT_DIRECTORY "${CMAKE_BINARY_DIR}/bin")
+# Source-build converters are colocated with the program, never found via cwd.
+file(GLOB _s3_import_scripts CONFIGURE_DEPENDS "${CMAKE_SOURCE_DIR}/tools/*.py")
+file(GLOB _s3_trilogy_scripts CONFIGURE_DEPENDS "${CMAKE_SOURCE_DIR}/tools/trilogy/*.py")
+foreach(_game_target Sonic3Recomp Sonic3KRecomp SonicAndKnucklesRecomp)
+    add_dependencies(${_game_target} scd_pack_validate)
+    add_custom_command(TARGET ${_game_target} POST_BUILD
+        COMMAND "${CMAKE_COMMAND}" -E make_directory "$<TARGET_FILE_DIR:${_game_target}>/tools/trilogy" "$<TARGET_FILE_DIR:${_game_target}>/tools/segacd"
+        COMMAND "${CMAKE_COMMAND}" -E copy_if_different ${_s3_import_scripts} "$<TARGET_FILE_DIR:${_game_target}>/tools"
+        COMMAND "${CMAKE_COMMAND}" -E copy_if_different ${_s3_trilogy_scripts} "$<TARGET_FILE_DIR:${_game_target}>/tools/trilogy"
+        COMMAND "${CMAKE_COMMAND}" -E copy_directory "${CMAKE_SOURCE_DIR}/tools/trilogy/data" "$<TARGET_FILE_DIR:${_game_target}>/tools/trilogy/data"
+        COMMAND "${CMAKE_COMMAND}" -E copy_directory "${CMAKE_SOURCE_DIR}/tools/megamix" "$<TARGET_FILE_DIR:${_game_target}>/tools/megamix"
+        COMMAND "${CMAKE_COMMAND}" -E copy_if_different
+            "${RECOMP_ROOT}/tools/segacd/owned_media.py" "${RECOMP_ROOT}/tools/segacd/disc_image.py" "${RECOMP_ROOT}/tools/segacd/sgcd_owned_extract.py"
+            "$<TARGET_FILE_DIR:${_game_target}>/tools/segacd"
+        VERBATIM)
+endforeach()
+
 set_source_files_properties("${CMAKE_SOURCE_DIR}/game/trilogy/scd_import.c" PROPERTIES
     COMPILE_DEFINITIONS "S3_CD_IMPORT_SOURCE=\"tools/import_sonic_cd.py\";S3_ROM_IMPORT_SOURCE=\"tools/import_campaign.py\";S3_CD_IMPORT_VALIDATOR=\"scd_pack_validate${CMAKE_EXECUTABLE_SUFFIX}\"")
 
@@ -521,3 +551,5 @@ if(BUILD_TESTING)
     add_subdirectory("${RECOMP_ROOT}/tests" "${CMAKE_BINARY_DIR}/engine-tests")
     add_subdirectory(tests)
 endif()
+
+endif() # host validator

@@ -27,9 +27,6 @@
 #include <stddef.h>
 #include <string.h>
 #include <stdint.h>
-#ifdef GENESIS_Z80_RECOMP
-#include "s3z80_step.h"
-#endif
 #include <stdio.h>
 #include <stdlib.h>
 
@@ -331,9 +328,6 @@ const GameSpec g_game_spec = {
      * The runtime still takes the SRAM geometry from that header. */
     .sram_start             = 0x200001u,
     .sram_end               = 0x2003FFu,
-#ifdef GENESIS_Z80_RECOMP
-    .z80_step               = s3z80_step,
-#endif
 
     .call_entry_point       = s3_call_entry_point,
     .call_vblank            = s3_call_vblank,

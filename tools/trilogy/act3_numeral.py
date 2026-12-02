@@ -69,6 +69,13 @@ if not CUSTOM.exists():                   # (the shipped copy: data/)
 
 
 def numeral_3(num2_art):
+    from pathlib import Path
+    packed = Path(__file__).resolve().parent / 'data' / 'act_3_custom.idx'
+    if packed.exists():
+        pixels = packed.read_bytes()
+        if len(pixels) != 32 * 32:
+            raise ValueError('Custom act numeral must contain 32x32 palette indices')
+        return _tiles([[pixels[y * 32 + x] & 15 for x in range(32)] for y in range(32)])
     if CUSTOM.exists():                   # a hand-drawn 3: 32x32, indexed with the card's palette indices
         from PIL import Image
         im = Image.open(CUSTOM)
