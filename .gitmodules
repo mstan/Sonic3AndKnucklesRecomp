@@ -7,3 +7,6 @@
 [submodule "game/skdisasm"]
 	path = game/skdisasm
 	url = https://github.com/sonicretro/skdisasm.git
+[submodule "game/trilogy/background-source"]
+	path = game/trilogy/background-source
+	url = https://github.com/Clownacy/Sonic-CD-Decompilation.git

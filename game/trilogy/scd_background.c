@@ -74,7 +74,7 @@ typedef struct BgProfile {
     void (*step)(ScdBg *);
 } BgProfile;
 
-#include "scd_background_profiles.inc"
+#include <scd_background_profiles.inc>
 
 static void input(ScdBg *s,const ScdBgInput *in)
 {
