@@ -1,3 +1,22 @@
+# Optional retained development checks use the same engine sound package.
+set(S3_GAME_ROOT "${CMAKE_CURRENT_SOURCE_DIR}/../game")
+set(S3_GAME_COMMON "${S3_GAME_ROOT}/common")
+set(S3_SOUND_CORE "${RECOMP_ROOT}/runner/sound/smps")
+include_directories("${RECOMP_ROOT}/components/sonic")
+foreach(_state_program Sonic3KRecomp Sonic3Recomp SonicAndKnucklesRecomp)
+    if(TARGET ${_state_program})
+        get_target_property(S3_STATE_INCLUDE_DIR ${_state_program} GENESIS_STATE_INCLUDE_DIR)
+        include_directories("${S3_STATE_INCLUDE_DIR}")
+        break()
+    endif()
+endforeach()
+include_directories("${S3_SOUND_CORE}" "${CMAKE_BINARY_DIR}")
+if(TARGET Sonic3KRecomp)
+    get_target_property(S3_CLONE_PROGRAM_DIR Sonic3KRecomp GENESIS_CLONE_PROGRAM_DIR)
+    if(S3_CLONE_PROGRAM_DIR STREQUAL "S3_CLONE_PROGRAM_DIR-NOTFOUND")
+        set(S3_CLONE_PROGRAM_DIR "")
+    endif()
+endif()
 # Sonic 3 family implementation tests belong to the game, never the shared engine.
 add_executable(campaign_save_test runtime/campaign_save_test.c
     "${CMAKE_SOURCE_DIR}/game/trilogy/campaign_save.c")
@@ -13,7 +32,7 @@ add_executable(scd_background_test runtime/scd_background_test.c
     "${CMAKE_SOURCE_DIR}/game/trilogy/scd_background.c")
 target_include_directories(scd_background_test PRIVATE "${CMAKE_SOURCE_DIR}/game/trilogy"
     "${CMAKE_BINARY_DIR}/generated/scd-background")
-add_dependencies(scd_background_test Sonic3CdBackgroundProfiles)
+target_sources(scd_background_test PRIVATE "${CMAKE_BINARY_DIR}/generated/scd-background/scd_background_profiles.inc")
 add_test(NAME scd_background COMMAND scd_background_test)
 add_executable(scd_pack_graph_test runtime/scd_pack_graph_test.c
     "${CMAKE_SOURCE_DIR}/game/trilogy/scd_resource.c")
@@ -262,14 +281,14 @@ add_test(NAME sound_dispatch COMMAND sonic3_sound_dispatch_test)
 # Optional cartridge fixtures exercise the complete sound corpus without
 # storing any music, instruments or samples in the repository.
 foreach(_kind source sequence pcm)
-    set(_sound_sources "${S3_GAME_COMMON}/sonic3_sound_assets.c"
+    set(_sound_sources "${S3_SOUND_CORE}/sonic3_sound_assets.c"
         "${CMAKE_SOURCE_DIR}/recomp-ui/src/common/sha256.c")
     if(_kind STREQUAL "pcm")
-        list(APPEND _sound_sources "${S3_GAME_COMMON}/sonic3_sound_pcm.c")
+        list(APPEND _sound_sources "${S3_SOUND_CORE}/sonic3_sound_pcm.c")
     endif()
     if(_kind STREQUAL "sequence")
-        list(APPEND _sound_sources "${S3_GAME_COMMON}/sonic3_sound_legacy.c"
-            "${S3_GAME_COMMON}/sonic3_sound_pcm.c" "${S3_GAME_COMMON}/sonic3_prototype_pcm.c")
+        list(APPEND _sound_sources "${S3_SOUND_CORE}/sonic3_sound_legacy.c"
+            "${S3_SOUND_CORE}/sonic3_sound_pcm.c" "${S3_SOUND_CORE}/sonic3_prototype_pcm.c")
     endif()
     add_executable(sonic3_sound_${_kind}_test runtime/sonic3_sound_${_kind}_test.c ${_sound_sources})
     target_include_directories(sonic3_sound_${_kind}_test PRIVATE
@@ -287,16 +306,16 @@ foreach(_mode sonic3 sonic3k sandk)
         add_test(NAME sound_source_${_mode} COMMAND sonic3_sound_source_test "${_rom}")
         if(S3_CLONE_PROGRAM_DIR)
             add_executable(sound_driver_${_mode}_test runtime/sonic3_sound_driver_test.c
-                "${S3_GAME_COMMON}/sonic3_sound_driver.c" "${S3_GAME_COMMON}/sonic3_sound_assets.c"
-                "${S3_GAME_COMMON}/sonic3_sound_sequences.c" "${S3_GAME_COMMON}/sonic3_sound_pcm.c"
-                "${S3_GAME_COMMON}/sonic3_prototype_pcm.c"
-                "${S3_GAME_COMMON}/sonic3_sound_legacy.c" "${S3_GAME_COMMON}/sonic3_sound_themes.c"
+                "${S3_GAME_COMMON}/sonic3_sound_driver.c" "${S3_SOUND_CORE}/sonic3_sound_assets.c"
+                "${S3_SOUND_CORE}/sonic3_sound_sequences.c" "${S3_SOUND_CORE}/sonic3_sound_pcm.c"
+                "${S3_SOUND_CORE}/sonic3_prototype_pcm.c"
+                "${S3_SOUND_CORE}/sonic3_sound_legacy.c" "${S3_GAME_COMMON}/sonic3_sound_themes.c"
                 "${S3_GAME_COMMON}/sonic3_cd_themes.c"
                 "${S3_GAME_ROOT}/trilogy/scd_import.c"
                 "${CMAKE_SOURCE_DIR}/recomp-ui/src/common/sha256.c")
             target_include_directories(sound_driver_${_mode}_test PRIVATE
                 "${S3_GAME_COMMON}" "${RUNNER_ROOT}" "${RUNNER_ROOT}/include" "${RUNNER_ROOT}/video"
-                "${CMAKE_SOURCE_DIR}/recomp-ui/src/common" "${CMAKE_BINARY_DIR}/clone-inputs/${_mode}")
+                "${CMAKE_SOURCE_DIR}/recomp-ui/src/common" "${CMAKE_BINARY_DIR}/clone-input/${_mode}")
             target_include_directories(sound_driver_${_mode}_test PRIVATE "${S3_GAME_ROOT}/trilogy" ${SDL2_PARENT_INCLUDE_DIRS})
             target_link_libraries(sound_driver_${_mode}_test PRIVATE SDL2::SDL2)
             target_sources(sound_driver_${_mode}_test PRIVATE runtime/sonic3_audio_config_stub.c)
@@ -328,8 +347,8 @@ endforeach()
 set(S3_SOUND_DONOR_DIR "" CACHE PATH "Optional directory of private sound donor fixtures")
 set(S3_SOUND_LIBRARY_DIR "" CACHE PATH "Optional verified cartridge and CD sound donor library for provider tests")
 add_executable(sonic3_sound_themes_test runtime/sonic3_sound_themes_test.c
-    "${S3_GAME_COMMON}/sonic3_sound_assets.c" "${S3_GAME_COMMON}/sonic3_sound_sequences.c"
-    "${S3_GAME_COMMON}/sonic3_sound_legacy.c" "${S3_GAME_COMMON}/sonic3_sound_pcm.c" "${S3_GAME_COMMON}/sonic3_prototype_pcm.c"
+    "${S3_SOUND_CORE}/sonic3_sound_assets.c" "${S3_SOUND_CORE}/sonic3_sound_sequences.c"
+    "${S3_SOUND_CORE}/sonic3_sound_legacy.c" "${S3_SOUND_CORE}/sonic3_sound_pcm.c" "${S3_SOUND_CORE}/sonic3_prototype_pcm.c"
     "${S3_GAME_COMMON}/sonic3_sound_themes.c" "${S3_GAME_COMMON}/sonic3_theme_mods.c"
     "${S3_GAME_COMMON}/sonic3_cd_themes.c" "${S3_GAME_ROOT}/trilogy/scd_import.c"
     "${RUNNER_ROOT}/host_atomic_file.c" "${CMAKE_SOURCE_DIR}/recomp-ui/src/common/sha256.c")
@@ -363,9 +382,9 @@ target_include_directories(sonic3_vgm_test PRIVATE "${S3_GAME_COMMON}" "${RUNNER
 target_link_libraries(sonic3_vgm_test PRIVATE sonic3_vgm_music sega-psg::core)
 add_test(NAME sound_vgm_music COMMAND sonic3_vgm_test "${CMAKE_CURRENT_BINARY_DIR}/vgm-generated.bin")
 add_executable(sonic3_sound_event_test runtime/sonic3_sound_event_test.c
-    "${S3_GAME_COMMON}/sonic3_sound_sequences.c" "${S3_GAME_COMMON}/sonic3_sound_legacy.c"
-    "${S3_GAME_COMMON}/sonic3_sound_assets.c" "${S3_GAME_COMMON}/sonic3_sound_pcm.c"
-    "${S3_GAME_COMMON}/sonic3_prototype_pcm.c" "${CMAKE_SOURCE_DIR}/recomp-ui/src/common/sha256.c")
+    "${S3_SOUND_CORE}/sonic3_sound_sequences.c" "${S3_SOUND_CORE}/sonic3_sound_legacy.c"
+    "${S3_SOUND_CORE}/sonic3_sound_assets.c" "${S3_SOUND_CORE}/sonic3_sound_pcm.c"
+    "${S3_SOUND_CORE}/sonic3_prototype_pcm.c" "${CMAKE_SOURCE_DIR}/recomp-ui/src/common/sha256.c")
 target_include_directories(sonic3_sound_event_test PRIVATE "${S3_GAME_COMMON}" "${CMAKE_SOURCE_DIR}/recomp-ui/src/common")
 if(EXISTS "${S3_SOUND_DONOR_DIR}/s3-proto.bin" AND S3_CLONE_PROGRAM_DIR)
     foreach(_mode sonic3 sonic3k sandk)
@@ -375,7 +394,7 @@ if(EXISTS "${S3_SOUND_DONOR_DIR}/s3-proto.bin" AND S3_CLONE_PROGRAM_DIR)
             "${S3_GAME_ROOT}/sonic3/sonic3.bin" "${S3_GAME_ROOT}/sandk/sandk.bin")
     endforeach()
 endif()
-add_executable(sonic3_sound_legacy_test runtime/sonic3_sound_legacy_test.c "${S3_GAME_COMMON}/sonic3_sound_legacy.c")
+add_executable(sonic3_sound_legacy_test runtime/sonic3_sound_legacy_test.c "${S3_SOUND_CORE}/sonic3_sound_legacy.c")
 target_include_directories(sonic3_sound_legacy_test PRIVATE "${S3_GAME_COMMON}")
 foreach(_donor s1 s2 s2-aug s2-wai)
     if(EXISTS "${S3_SOUND_DONOR_DIR}/${_donor}.bin")
@@ -389,5 +408,14 @@ foreach(_donor s1 s2 s2-aug s2-wai)
             set(_id 3)
         endif()
         add_test(NAME sound_legacy_${_donor} COMMAND sonic3_sound_legacy_test "${S3_SOUND_DONOR_DIR}/${_donor}.bin" ${_id})
+    endif()
+endforeach()
+
+# Destination layout data accompanies retained sound fixtures too.
+foreach(_sound_target sonic3_sound_pcm_test sonic3_sound_sequence_test
+        sonic3_sound_event_test sonic3_sound_themes_test
+        sound_driver_sonic3_test sound_driver_sonic3k_test sound_driver_sandk_test)
+    if(TARGET ${_sound_target})
+        target_sources(${_sound_target} PRIVATE "${S3_GAME_COMMON}/sonic3_sound_profile.c")
     endif()
 endforeach()

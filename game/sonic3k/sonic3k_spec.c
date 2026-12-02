@@ -12,7 +12,7 @@
 #include "game_spec.h"
 #include "genesis_runtime.h"
 #include "sim_step.h"
-#include "sonic_extras.h"
+#include "sonic/frame_data.h"
 #include "sonic3_video.h"
 #include "sonic3_knuckles_army.h"
 #include "sonic3_mods.h"
@@ -121,9 +121,9 @@ void cmd_send_response(const char *json);
 void cmd_send_err(int id, const char *msg);
 
 static void s3k_fill_frame_record(uint8_t game_data[256]) {
-    SonicGameData *sd = (SonicGameData *)game_data;
+    SonicFrameData *sd = (SonicFrameData *)game_data;
     memset(sd, 0, sizeof(*sd));
-    sd->version            = SONIC_GAME_DATA_VERSION;
+    sd->version            = SONIC_FRAME_DATA_VERSION;
     sd->game_mode          = s3k_read8 (S3K_GAME_MODE);
     sd->vblank_flag        = s3k_read8 (S3K_VINT_ROUTINE);
     sd->joy_held           = s3k_read8 (S3K_CTRL_1_HELD);
@@ -311,7 +311,10 @@ const GameSpec g_game_spec = {
     .dispatch_override      = sound_dispatch,
 
     .fill_frame_record      = s3k_fill_frame_record,
-    .frame_record_version   = SONIC_GAME_DATA_VERSION,
+    .frame_record_version   = SONIC_FRAME_DATA_VERSION,
+    .frame_data_namespace   = "sonic",
+    .frame_data_fields      = sonic_frame_fields,
+    .num_frame_data_fields  = SONIC_FRAME_FIELD_COUNT,
 
     .commands               = s3k_commands,
     .command_count          = (int)(sizeof(s3k_commands) / sizeof(s3k_commands[0])),

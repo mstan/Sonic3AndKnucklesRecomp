@@ -1,3 +1,4 @@
+#include "sonic3_sound_profile.h"
 #include "sonic3_sound_assets.h"
 #include "sha256.h"
 #include <stdio.h>
@@ -81,7 +82,7 @@ int main(int argc,char **argv)
     key_command_test();
     CHECK(argc==4);size_t size,program_size;uint8_t *rom=read_file(argv[1],&size),*program=read_file(argv[2],&program_size);
     CHECK(program_size>=84 && !memcmp(program,"S3CR",4) && be32(program+4)==program_size);
-    S3SoundLayout l={(uint32_t)program_size,be32(program+60),be32(program+64),be32(program+68),be32(program+72)};
+    S3SoundLayout l={(uint32_t)program_size,be32(program+60),be32(program+64),be32(program+68),be32(program+72),&s3_sound_profile};
     uint8_t *bank=(uint8_t*)calloc(1,0x400000);CHECK(bank);memcpy(bank,program,program_size);
     uint8_t before[32],after[32];recompui_sha256_compute(rom,size,before);S3SoundAssetStats stats;char error[256];
     int ok=s3_sound_build_sequences(rom,size,&l,bank,0x400000,&stats,error,sizeof error);if(!ok)fprintf(stderr,"%s\n",error);CHECK(ok);

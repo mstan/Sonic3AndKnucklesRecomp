@@ -1,5 +1,6 @@
 #include "sonic3_sound_driver.h"
 #include "sonic3_sound_assets.h"
+#include "sonic3_sound_profile.h"
 #include "sonic3_sound_themes.h"
 #include "sonic3_cd_themes.h"
 #include "sonic3_vgm.h"
@@ -138,8 +139,8 @@ void s3_sound_post_reset(void)
     if(g_rom_ext){fprintf(stderr,"[sound-driver] Expansion ROM already in use\n");exit(1);}
     uint8_t *bank=calloc(1,0x400000);if(!bank){fprintf(stderr,"[sound-driver] Allocation failed\n");exit(1);}
     memcpy(bank,s3_clone_program,sizeof s3_clone_program);
-    const S3SoundLayout seq={S3_CLONE_PAYLOAD_SIZE,S3_CLONE_MUSIC_INDEX,S3_CLONE_SOUND_INDEX,S3_CLONE_PSG_INDEX,S3_CLONE_MODENV_INDEX};
-    const S3SoundPCMLayout pcm={S3_CLONE_SAMPLE_TABLE,S3_CLONE_DAC_MAP_S3,S3_CLONE_DAC_MAP_SK,S3_CLONE_SEGA_ID,S3_CLONE_SAMPLE_COUNT};
+    const S3SoundLayout seq={S3_CLONE_PAYLOAD_SIZE,S3_CLONE_MUSIC_INDEX,S3_CLONE_SOUND_INDEX,S3_CLONE_PSG_INDEX,S3_CLONE_MODENV_INDEX,&s3_sound_profile};
+    const S3SoundPCMLayout pcm={S3_CLONE_SAMPLE_TABLE,S3_CLONE_DAC_MAP_S3,S3_CLONE_DAC_MAP_SK,S3_CLONE_SEGA_ID,S3_CLONE_SAMPLE_COUNT,&s3_sound_profile};
     S3SoundAssetStats stats;size_t rom_size=standalone?0x200000:
 #ifdef S3_SOUND_COMBINED
         0x400000;

@@ -1,125 +1,67 @@
 # Building from source
 
-This guide is for contributors. For downloads and player setup, see the
-[main README](../README.md). Run the commands below from the repository root.
+Run these commands from the repository root. The title manifest supplies the
+three programs' data; the pinned Genesis engine owns the build pipeline.
 
-**Prerequisites**
+## Prerequisites and source
 
-- A C compiler — Windows: Visual Studio 2022 (MSVC); macOS: Apple Clang (Xcode
-  CLT); Linux: Clang/GCC. Plus CMake 3.16+ (and Ninja on macOS/Linux).
-- SDL2 2.28+ — bundled on Windows; `brew install sdl2` (macOS); `libsdl2-dev` (Linux).
-- Your own legally-obtained ROM(s); ROMs are gitignored and never committed.
+Use Python 3, Git, CMake 3.24 or newer and Ninja. Windows uses a MinGW-w64
+compiler; Linux uses GCC or Clang with SDL2 development files, and macOS uses
+Apple Clang with SDL2. Initialize the pinned source dependencies:
 
-**1. Clone.** The shared engine (`segagenesisrecomp`) is a git submodule, so a
-recursive clone is self-contained:
-
-```bash
+```sh
 git clone --recursive https://github.com/mstan/Sonic3AndKnucklesRecomp.git
 cd Sonic3AndKnucklesRecomp
-# (cloned without --recursive? run: git submodule update --init --recursive)
 ```
 
-`Skipping submodule 'clownmdemu-core'` in that output is expected and correct.
-That core is AGPL and dev-only; nothing you build needs it, and CMake skips the
-dev-only `_oracle` targets automatically when it is absent.
+For an existing clone, run `git submodule update --init --recursive`.
+Generated C, extracted content and cartridge images stay out of source control.
 
-**2. Supply your own ROM(s).** Either pass the ROM path on the command line, or
-drop it into this repo's per-mode game dir so the build copies it next to the exe:
+## Select a program and its image
 
-| Mode | Place ROM at | Identity |
-|---|---|---|
-| Sonic 3 alone | `game/sonic3/sonic3.bin` | CRC32 `9BC192CE` |
-| Sonic & Knuckles alone | `game/sandk/sandk.bin` | MD5 `4ea493ea…` (2 MB) |
-| S3 & Knuckles | `game/sonic3k/sonic3k.bin` | 4 MB combined |
+Supply the original, unchanged image for each selected program. The build
+command accepts paths outside the repository; placing a ROM in the source tree
+is unnecessary.
 
-**3. Build the mode you want, then run.** Generated C is ignored build output;
-CMake builds the current recompiler and regenerates the selected mode whenever
-its ROM, configuration/discovery inputs, or the recompiler changes.
+| Program | Image |
+|---|---|
+| Sonic3Recomp | Sonic the Hedgehog 3 (USA), CRC32 `9BC192CE` |
+| Sonic3KRecomp | Sonic 3 & Knuckles combined cartridge, 4 MiB |
+| SonicAndKnucklesRecomp | Sonic & Knuckles cartridge, 2 MiB |
 
-Windows (MSVC):
-```cmd
-cmake -S . -B build -G "Visual Studio 17 2022" -A x64
-cmake --build build --config Release --target Sonic3Recomp           :: Sonic 3 alone
-cmake --build build --config Release --target SonicAndKnucklesRecomp  :: S&K alone
-cmake --build build --config Release --target Sonic3KRecomp           :: S3&K combined
-build\Release\Sonic3Recomp.exe          :: the build copies the ROM next to the exe
+For one program, run:
+
+```sh
+python segagenesisrecomp/tools/build_title.py --title . --program Sonic3Recomp --rom /path/to/sonic3.bin --build-dir /path/to/build
 ```
 
-macOS / Linux (Ninja + Clang/GCC):
-```bash
-cmake -S . -B build -G Ninja -DCMAKE_BUILD_TYPE=Release
-ninja -C build Sonic3Recomp Sonic3KRecomp
-./build/Sonic3Recomp "path/to/Sonic 3.bin"
+To build all three programs, provide images in `title.json` program order:
+
+```sh
+python segagenesisrecomp/tools/build_title.py --title . --rom /path/to/sonic3.bin --rom /path/to/sonic3k.bin --rom /path/to/sandk.bin --build-dir /path/to/build
 ```
 
-> **Local dev across games:** clone `segagenesisrecomp` once at the workspace root
-> and run `scripts/link-engine.sh` (or `.bat`) to share ONE engine checkout; CMake
-> prefers the gitignored `engine-local` symlink over the submodule.
+Programs and their staged runtime resources appear in the build's `bin/`
+directory. Open the desired program and select its matching image in the
+launcher. The original on-disk image is not modified.
 
-Each mode also has an `_oracle` target (e.g. `Sonic3Recomp_oracle`) that runs
-the clown68000 interpreter for native↔interpreter parity debugging; it needs
-`debug.ini` next to the exe.
+## Build selections
 
-### Optional statically recompiled sound Z80
+The default is the quick HLE development profile. Native Z80 instruction
+bodies are generated from the cartridge and title recipe by the shared engine;
+unknown or modified instructions use the counted interpreter fallback. An
+external static-Z80 capture or per-title runtime switch is not required.
 
-Native targets normally retain the embedded Z80 interpreter. For development,
-the sound driver can instead use the flat static backend from
-[`smsggrecomp`](https://github.com/mstan/smsggrecomp).
-The generated code consumes the framework's pinned
-[`z80-recomp-core`](https://github.com/mstan/z80-recomp-core) submodule.
-Capture and generate the ROM-derived `<game>_step.c` locally as described in
-[`docs/Z80_STATIC_RECOMP.md`](../segagenesisrecomp/docs/Z80_STATIC_RECOMP.md), then
-configure with:
+Use `--profile release` for optimized release builds. Debug rings are enabled
+by the quick profile and disabled by the release profile. LLE is the separate
+named `--execution lle` build selection. Use that selection only for work that
+explicitly needs the LLE reference.
 
-```bash
-cmake -S . -B build-z80 \
-  -DGENESIS_Z80_RECOMP=ON \
-  -DGENESIS_Z80_AOT_SOURCE=/path/to/generated/s3kz80_step.c
-cmake --build build-z80 --config Release --target Sonic3KRecomp
-```
+To qualify a development engine checkout, pass `--engine /path/to/engine`.
+Direct CMake users can set `-DGENESIS_RECOMP_ROOT=/path/to/engine`; an
+`engine-local` directory is not selected automatically. Committed title pins
+must point to a commit on the engine's default branch.
 
-The capture and generated C contain ROM-derived data and remain uncommitted.
-Opcode shapes are statically decoded; mutable driver operands are read live,
-with one-instruction interpreter fallback only for unmatched code. Turbo mode
-silences speaker playback while preserving headless WAV capture.
-
-## Layout
-
-This repo owns the Sonic 3 family implementation; only reusable framework
-code comes from the pinned `segagenesisrecomp` submodule
-(see [docs/REPOSITORY_OWNERSHIP.md](REPOSITORY_OWNERSHIP.md)):
-
-```
-Sonic3AndKnucklesRecomp/
-├── CMakeLists.txt              ← three build modes
-├── game/
-│   ├── common/                 ← shared renderer (sonic3_video.c, Blue Spheres)
-│   ├── sonic3/ sonic3k/ sandk/ ← game.toml, discovery inputs, <mode>_spec.c, ROM
-│   └── skdisasm/               ← pinned source disassembly submodule
-├── ghidra/annotations/         ← reproducible annotation exports
-├── tests/, tools/, docs/       ← game-owned validation, tooling, documentation
-└── segagenesisrecomp/          ← submodule (shared engine)
-```
-
-## Manually regenerate the C from a ROM
-
-Use the configured build's generation targets (a normal build also runs them
-automatically):
-
-```
-cmake --build build --config Release --target genesisrecomp_generate_sonic3
-cmake --build build --config Release --target genesisrecomp_generate_sandk
-cmake --build build --config Release --target genesisrecomp_generate_sonic3k
-```
-
-> Sonic & Knuckles alone shares the S&K master boot path with the combined cart,
-> so its disasm data is regenerated from the same byte-perfect `skdisasm`
-> `sonic3k.lst` at offset 0 — see `game/sandk/game.toml`.
-
-## Renderer reference comparisons
-
-Native terrain and background reference comparisons are optional diagnostics.
-Set `SONIC3_REFERENCE_CHECKS=1` before launching to enable them. They are off
-during normal gameplay. The video diagnostic response reports
-`reference_checks_enabled`; zero comparison counts while disabled mean those
-samples were not checked. Both renderer unit suites enable the comparisons.
+See [RELEASING.md](../RELEASING.md) for source-based packaging. The title owns
+its hook bodies, ROM identity/discovery inputs, converter data and manifest;
+shared launch, generation, build and packaging mechanisms belong in the engine.
