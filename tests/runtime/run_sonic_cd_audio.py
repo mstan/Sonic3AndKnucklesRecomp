@@ -23,8 +23,9 @@ import numpy as np
 from scipy.signal import correlate,resample_poly
 from run_stage_pack_audit import BOOT,errors,runtime_files
 from run_stage_pack_checks import audio_window
-sys.path.insert(0,str(Path(__file__).resolve().parents[2]/'tools/trilogy'))
-from scd_iso import cue_tracks
+sys.path.insert(0,str(Path(os.environ.get('GENESIS_RECOMP_ROOT',
+    Path(__file__).resolve().parents[2]/'segagenesisrecomp'))/'tools'))
+from segacd.owned_media import Disc
 
 
 def capture(wav,first,last):
@@ -53,9 +54,8 @@ def compare(actual,ref):
         comparison_seconds=len(actual)/6000)
 
 
-def reference_compare(wav,first,last,track):
-    with track.path.open('rb') as f:
-        f.seek(track.start);original=np.frombuffer(f.read(min(track.size,44100*45*4)),dtype='<i2').reshape(-1,2).astype(np.float64)
+def reference_compare(wav,first,last,disc,track):
+    original=np.frombuffer(disc.audio(track.number)[:44100*45*4],dtype='<i2').reshape(-1,2).astype(np.float64)
     return dict(**compare(capture(wav,first,last),resample_poly(original,20,147,axis=0)),
                 source_file=track.path.name,source_audio_start=track.start)
 
@@ -85,7 +85,8 @@ def main():
         for key,path in [('exe',args.exe),('content',args.content),('music',args.music)]:
             if identity[key+'_sha256']!=hashlib.sha256(path.read_bytes()).hexdigest():
                 raise ValueError('Capture identity mismatch: '+key)
-    tracks={t.number:t for t in cue_tracks(args.cue)}
+    disc=Disc(args.cue)
+    tracks={t.number:t for t in disc.track_info}
     stages=[f'{0x40+r*4+p:02x}00' for r in range(7) for p in range(4)]
     if args.stages!='all':stages=[s for s in stages if s in args.stages.lower().split(',')]
     if not stages:raise ValueError('No period music cases selected')
@@ -124,7 +125,7 @@ def main():
             rec['tracks_played']=list(map(int,re.findall(r'\[scd\] cd play track (\d+) loop',log)))
             rec['music_available']='music unavailable' not in log
             rec['selection']=expected in rec['tracks_played'] if expected else not rec['tracks_played']
-            if expected:rec['reference']=reference_compare(case/'audio.wav',first,last,tracks[expected])
+            if expected:rec['reference']=reference_compare(case/'audio.wav',first,last,disc,tracks[expected])
             elif args.pcm_reference_dir:
                 rec['reference']=pcm_compare(case/'audio.wav',first,last,args.pcm_reference_dir,rnd)
                 rec['past_fidelity']=rec['reference']['status']

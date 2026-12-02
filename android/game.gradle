@@ -1,5 +1,6 @@
 def game = file(providers.gradleProperty('genesisTitle').get())
 def engine = rootProject.projectDir.parentFile.parentFile
+// The engine stages segacd Disc/open_disc beside these title converter recipes.
 def modes = [
     sonic3: [applicationId:'com.mstan.sonic3recomp', title:'Sonic 3',
         romCrc:'9BC192CE', romSize:2097152, target:'Sonic3Recomp',
@@ -13,7 +14,7 @@ def modes = [
 ]
 def mode = providers.gradleProperty('genesisMode').orElse('sonic3k').get()
 if (!modes.containsKey(mode)) throw new GradleException('genesisMode must be sonic3, sandk or sonic3k')
-ext.genesisGame = modes[mode] + [prefix:mode, importModule:'android_campaign_import', importFiles:['android_campaign_import.py','import_campaign.py','build_stage_pack.py','build_megamix_pack.py','split_campaign_packs.py','import_sound_donor.py','import_cd_sound_donor.py','import_sonic_cd.py','build_sonic_cd_pack.py','import_custom_music.py','custom_smps.py','custom_vgm.py','trilogy/**/*.py','trilogy/data/**','megamix/**/*.py','megamix/data/**'],version:'0.8.22', versionCode:822, icon:'@drawable/campaign_app_icon',
+ext.genesisGame = modes[mode] + [prefix:mode, importModule:'android_campaign_import', importFiles:['android_campaign_import.py','import_campaign.py','build_stage_pack.py','build_megamix_pack.py','split_campaign_packs.py','import_sound_donor.py','import_cd_sound_donor.py','import_sonic_cd.py','build_sonic_cd_pack.py','import_custom_music.py','custom_smps.py','custom_vgm.py','trilogy/**/*.py','trilogy/data/**','megamix/**/*.py','megamix/data/**'],version:'0.8.23', versionCode:823, icon:'@drawable/campaign_app_icon',
     gameRoot:game, engineRoot:engine,
     uiRoot:new File(game,'recomp-ui')]
 

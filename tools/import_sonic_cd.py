@@ -122,7 +122,7 @@ def main(argv=None, *, validate_on_install=False):
     args = parser.parse_args(argv)
     try:
         # Do not permit the final receipt to clobber any original input.
-        from trilogy.scd_media import open_disc
+        from segacd.owned_media import open_disc
         args.out.resolve().mkdir(parents=True, exist_ok=True)
         with open_disc(args.disc, args.out.resolve()) as source:
             if args.receipt and args.receipt.resolve() in source.input_paths | {args.s3k.resolve()}:

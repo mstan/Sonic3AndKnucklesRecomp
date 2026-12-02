@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Sonic CD level files: find and decode a level's data inside its MMD program.
 
-Input: the files of the player's own disc (scd_iso.py extracts them). A level,
+Input: files prepared from the player's own disc by the shared disc importer. A level,
 R<round><act><time>__.MMD (and DEMO11A/43C/82A.MMD), is one 68000 program with
 its data, loaded whole into 2M Word RAM. The $100-byte MMD header has origin 0
 (= Word RAM), so it sits at $200000, the program starts at $200100 (the
@@ -768,7 +768,7 @@ def validate(lv, dobby):
 def main(argv=None):
     import argparse
     ap = argparse.ArgumentParser(description='Decode every Sonic CD level file in a directory.')
-    ap.add_argument('disc', help='directory of files extracted from the disc (scd_iso.py)')
+    ap.add_argument('disc', help='directory prepared by the shared disc importer')
     ap.add_argument('--dobby', help="the Sonic CD disassembly's root: byte-compare R11A-D, DEMO11A, R61A")
     args = ap.parse_args(argv)
     fails, checks = [], []

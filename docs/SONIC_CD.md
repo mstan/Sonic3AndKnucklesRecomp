@@ -71,6 +71,11 @@ For command-line conversion, one invocation prepares both resources:
 python tools/import_sonic_cd.py --disc "D:/My Disc/Sonic CD (US).sgcd" --s3k "D:/My ROMs/sonic3k.bin" --validator scd_pack_validate.exe --out "sonic-cd-imports"
 ```
 
+Source converters use the pinned engine's `segacd.owned_media` disc and ISO
+reader. Set `GENESIS_RECOMP_ROOT` to qualify another engine checkout. Build
+resources, frozen converters and Android include the same shared package;
+title data retains the supported Sonic CD identity and conversion recipes.
+
 The cartridge input must be the supported 4 MiB lock-on S3K ROM. The converter
 validates the disc data, each audio track and the complete resource graph before
 replacing an output. On Linux, use the built `scd_pack_validate` executable in

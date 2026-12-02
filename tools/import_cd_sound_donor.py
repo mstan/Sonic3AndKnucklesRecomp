@@ -14,7 +14,7 @@ TRACKS={'game-over':31,'act-clear':28,'invincibility':30,
 
 def import_cd_donor(source, output, receipt, expected):
     from build_sonic_cd_pack import source_identity
-    from trilogy.scd_media import open_disc
+    from segacd.owned_media import open_disc
     output=Path(output).resolve();output.mkdir(parents=True,exist_ok=True)
     with open_disc(source,output) as disc:
         header=disc.system_area()

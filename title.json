@@ -1,7 +1,7 @@
 {
   "format": 1,
   "project": "Sonic3AndKnucklesRecomp",
-  "version": "0.8.22",
+  "version": "0.8.23",
   "libraries": [
     {
       "name": "sonic3_vgm_music",
@@ -299,16 +299,8 @@
           "destination": "tools/trilogy/scd_background_generate.py"
         },
         {
-          "source": "tools/trilogy/scd_iso.py",
-          "destination": "tools/trilogy/scd_iso.py"
-        },
-        {
           "source": "tools/trilogy/scd_level.py",
           "destination": "tools/trilogy/scd_level.py"
-        },
-        {
-          "source": "tools/trilogy/scd_media.py",
-          "destination": "tools/trilogy/scd_media.py"
         },
         {
           "source": "tools/trilogy/scd_mmd.py",
@@ -841,16 +833,8 @@
           "destination": "tools/trilogy/scd_background_generate.py"
         },
         {
-          "source": "tools/trilogy/scd_iso.py",
-          "destination": "tools/trilogy/scd_iso.py"
-        },
-        {
           "source": "tools/trilogy/scd_level.py",
           "destination": "tools/trilogy/scd_level.py"
-        },
-        {
-          "source": "tools/trilogy/scd_media.py",
-          "destination": "tools/trilogy/scd_media.py"
         },
         {
           "source": "tools/trilogy/scd_mmd.py",
@@ -1201,16 +1185,8 @@
           "destination": "tools/trilogy/scd_background_generate.py"
         },
         {
-          "source": "tools/trilogy/scd_iso.py",
-          "destination": "tools/trilogy/scd_iso.py"
-        },
-        {
           "source": "tools/trilogy/scd_level.py",
           "destination": "tools/trilogy/scd_level.py"
-        },
-        {
-          "source": "tools/trilogy/scd_media.py",
-          "destination": "tools/trilogy/scd_media.py"
         },
         {
           "source": "tools/trilogy/scd_mmd.py",
@@ -1301,7 +1277,8 @@
         "name": "S3KCampaignBuilder",
         "entrypoint": "tools/campaign_builder_entry.py",
         "import_roots": [
-          "tools"
+          "tools",
+          "@engine@/tools"
         ],
         "hidden_imports": [
           "PIL.Image",

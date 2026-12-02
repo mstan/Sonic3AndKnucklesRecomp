@@ -12,8 +12,10 @@ from pathlib import Path
 import sys
 import tempfile
 
+sys.path.insert(0, str(Path(os.environ.get('GENESIS_RECOMP_ROOT',
+    Path(__file__).resolve().parents[1] / 'segagenesisrecomp')) / 'tools'))
 sys.path.insert(0, str(Path(__file__).resolve().parent / 'trilogy'))
-from scd_iso import Disc
+from segacd.owned_media import Disc
 from scd_mmd import Level, NAME_RE
 
 

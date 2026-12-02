@@ -179,7 +179,7 @@ def warp_items(disc):
 
 def main(argv=None):
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
-    ap.add_argument('--disc', required=True, help='the extracted disc (scd_iso.py)')
+    ap.add_argument('--disc', required=True, help='directory prepared by the shared disc importer')
     ap.add_argument('--out', default=str(ROOT / 'build' / 'Release' / 'scdss.bin'))
     a = ap.parse_args(argv)
     disc = Path(a.disc)
