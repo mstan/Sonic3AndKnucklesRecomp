@@ -33,13 +33,13 @@ from `segagenesisrecomp/tools/release/requirements.txt` in the build environment
 Windows ZIP example:
 
 ```sh
-python segagenesisrecomp/tools/package_title.py --title title.json --build-dir /path/to/build-release --platform windows --program Sonic3Recomp --output /path/to/artifacts/Sonic3Recomp-windows-x64-v0.8.22.zip
+python segagenesisrecomp/tools/package_title.py --title title.json --build-dir /path/to/build-release --platform windows --program Sonic3Recomp --output /path/to/artifacts/Sonic3Recomp-windows-x64-v0.8.23.zip
 ```
 
 Linux AppImage example, run on the Linux build host:
 
 ```sh
-python segagenesisrecomp/tools/package_title.py --title title.json --build-dir /path/to/build-release --platform linux --format appimage --program Sonic3Recomp --output /path/to/artifacts/Sonic3Recomp-linux-x86_64-v0.8.22.AppImage
+python segagenesisrecomp/tools/package_title.py --title title.json --build-dir /path/to/build-release --platform linux --format appimage --program Sonic3Recomp --output /path/to/artifacts/Sonic3Recomp-linux-x86_64-v0.8.23.AppImage
 ```
 
 Use the current manifest version in output names. `--format tar` produces a
