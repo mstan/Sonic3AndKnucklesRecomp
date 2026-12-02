@@ -54,7 +54,9 @@ set(SDL2_BUNDLED "${RUNNER_ROOT}/external/SDL2/SDL2-2.28.5")
 # SDL2 discovery. Windows pins the bundled VC devel package (NO_DEFAULT_PATH
 # keeps a stray MSYS2 SDL2 from leaking msys64 headers onto cl.exe). macOS/Linux
 # use the system/Homebrew SDL2 (Apple Silicon: /opt/homebrew).
-if(WIN32)
+if(ANDROID)
+    include("${RECOMP_ROOT}/cmake/GenesisRecompAndroid.cmake")
+elseif(WIN32)
     set(SDL2_DIR "${SDL2_BUNDLED}/cmake" CACHE PATH "" FORCE)
     find_package(SDL2 REQUIRED CONFIG NO_DEFAULT_PATH PATHS "${SDL2_DIR}")
 else()
@@ -76,6 +78,7 @@ endif()
 # The runner includes SDL as <SDL2/SDL.h> (the bundled Windows devel layout).
 # Homebrew's SDL2::SDL2 points the include dir *at* .../include/SDL2, so add
 # its parent so <SDL2/SDL.h> resolves the same way on every platform.
+if(NOT ANDROID)
 set(SDL2_PARENT_INCLUDE_DIRS "")
 foreach(_inc IN LISTS SDL2_INCLUDE_DIRS)
     get_filename_component(_inc_name "${_inc}" NAME)
@@ -84,6 +87,7 @@ foreach(_inc IN LISTS SDL2_INCLUDE_DIRS)
         list(APPEND SDL2_PARENT_INCLUDE_DIRS "${_inc_parent}")
     endif()
 endforeach()
+endif()
 
 # ---------------------------------------------------------------------------
 # YM2612 FM = vendored ymfm (Aaron Giles, BSD-3) behind the stable ym2612_*
@@ -116,7 +120,10 @@ endif()
 option(GENESIS_BUILD_COSIM
     "Build the differential co-simulation targets (dev-only, never shipped)" OFF)
 
-set(COMMON_LIBS SDL2::SDL2main SDL2::SDL2)
+set(COMMON_LIBS SDL2::SDL2)
+if(NOT ANDROID AND TARGET SDL2::SDL2main)
+    list(APPEND COMMON_LIBS SDL2::SDL2main)
+endif()
 if(WIN32)
     list(APPEND COMMON_LIBS ws2_32 comdlg32)
 elseif(UNIX)
@@ -173,6 +180,9 @@ genesisrecomp_runner_sources(RUNNER_SOURCES
     TRACE "${GEN_ENABLE_TRACE}" REVERSE_DEBUG "${SONIC_REVERSE_DEBUG}")
 
 function(add_recomp_mode TARGET PREFIX GAME_DIR ROM PORT_NATIVE PORT_ORACLE)
+    if(ANDROID AND GENESIS_ANDROID_TARGET AND NOT "${TARGET}" STREQUAL "${GENESIS_ANDROID_TARGET}")
+        return()
+    endif()
     set(GAME "${S3_GAME_ROOT}/${GAME_DIR}")
     set(INPUT_ROM "${GAME}/${ROM}")
     if(GENESIS_BUILD_ROM_${PREFIX})
@@ -334,7 +344,7 @@ function(add_recomp_mode TARGET PREFIX GAME_DIR ROM PORT_NATIVE PORT_ORACLE)
 
     # Native â€” recompiled 68K + clean-room own backend (AGPL-free; no clown
     # link, no clown headers).
-    add_executable(${TARGET} ${SHARED_SRC})
+    genesisrecomp_add_program(${TARGET} ${SHARED_SRC})
     genesisrecomp_runner_target(${TARGET})
     if(GENERATED_SOURCES_TARGET)
         add_dependencies(${TARGET} ${GENERATED_SOURCES_TARGET})
@@ -468,6 +478,9 @@ foreach(_mode sonic3 sonic3k sandk)
     else()
         set(_target SonicAndKnucklesRecomp)
     endif()
+    if(NOT TARGET ${_target})
+        continue()
+    endif()
     configure_file(tools/release/build-info.json.in "release-${_mode}.json" @ONLY)
     file(GENERATE OUTPUT "$<TARGET_FILE_DIR:${_target}>/build-info-${_mode}.json"
         INPUT "${CMAKE_BINARY_DIR}/release-${_mode}.json" TARGET ${_target})
@@ -480,18 +493,25 @@ endforeach()
 # RECOMP_LAUNCHER.
 set(RECOMP_UI_ENABLE_MODS ON CACHE BOOL "Expose Sonic 3 family's opt-in built-in mods")
 include(${CMAKE_SOURCE_DIR}/recomp-ui/recomp_ui.cmake)
+if(TARGET Sonic3Recomp)
 recomp_target_launcher_ui(Sonic3Recomp
     CONSOLE genesis
     BOXART ${CMAKE_SOURCE_DIR}/boxart-sonic3.tga  BOXART_NAME boxart-sonic3.tga)
+endif()
+if(TARGET Sonic3KRecomp)
 recomp_target_launcher_ui(Sonic3KRecomp
     CONSOLE genesis
     BOXART ${CMAKE_SOURCE_DIR}/boxart-sonic3k.tga BOXART_NAME boxart-sonic3k.tga)
+endif()
+if(TARGET SonicAndKnucklesRecomp)
 recomp_target_launcher_ui(SonicAndKnucklesRecomp
     CONSOLE genesis
     BOXART ${CMAKE_SOURCE_DIR}/boxart-sonick.tga  BOXART_NAME boxart-sonick.tga)
+endif()
 
 # Public owned-disc conversion also needs its bounded graph validator when
 # tests/debugging are disabled in a release build.
+if(NOT ANDROID)
 add_executable(scd_pack_validate tools/scd_pack_validate.c
     game/trilogy/scd_resource.c game/trilogy/scd_pack.c)
 target_include_directories(scd_pack_validate PRIVATE "${CMAKE_SOURCE_DIR}/game/trilogy")
@@ -529,3 +549,5 @@ if(BUILD_TESTING)
     add_subdirectory("${RECOMP_ROOT}/tests" "${CMAKE_BINARY_DIR}/engine-tests")
     add_subdirectory(tests)
 endif()
+
+endif() # host validator
