@@ -125,16 +125,10 @@ target_link_libraries(sonic3_vgm_music PRIVATE sega-psg::core)
 # Prod-vs-debug TCP strip (see SonicTheHedgehogRecomp/CMakeLists.txt). ON keeps
 # the cmd_server TCP listener + frame_snapshots ring; OFF (release) swaps the
 # no-op stub and drops frame_snapshots so the shipped binary opens no port.
-option(GEN_ENABLE_TRACE
-    "Build the TCP cmd server + observability rings (frame_snapshots). OFF for release." ON)
 if(GEN_ENABLE_TRACE)
     add_compile_definitions(GEN_ENABLE_TRACE=1)
 endif()
 
-option(SONIC_REVERSE_DEBUG
-    "Tier-1 reverse-debug instrumentation (WRAM store ring; dev builds)" ON)
-option(GEN_DEV_TRACE
-    "Compile the dev chip/snd trace rings + dumps (NEVER in release builds)" OFF)
 option(GENESIS_BUILD_COSIM
     "Build the differential co-simulation targets (dev-only, never shipped)" OFF)
 
@@ -157,6 +151,7 @@ file(GLOB_RECURSE _state_inputs CONFIGURE_DEPENDS
     "${RECOMP_ROOT}/recompiler/src/*.c" "${RECOMP_ROOT}/recompiler/src/*.h"
     "${RECOMP_ROOT}/external/m68k-recomp-core/*.c" "${RECOMP_ROOT}/external/m68k-recomp-core/*.h")
 list(FILTER _state_inputs EXCLUDE REGEX "/(generated|skdisasm|external/SDL2)/")
+list(FILTER _state_inputs EXCLUDE REGEX "/trilogy/background-source/")
 list(SORT _state_inputs)
 set(_state_fingerprint "Sonic3-state-v1;${CMAKE_C_COMPILER_ID};${CMAKE_C_COMPILER_VERSION};${CMAKE_CXX_COMPILER_ID};${CMAKE_CXX_COMPILER_VERSION};${CMAKE_SIZEOF_VOID_P};${CMAKE_SYSTEM_NAME};${CMAKE_SYSTEM_PROCESSOR};${SONIC_REVERSE_DEBUG};${GEN_ENABLE_TRACE};${GEN_DEV_TRACE};${GENESIS_Z80_RECOMP};${CMAKE_C_FLAGS};${CMAKE_CXX_FLAGS}")
 foreach(_input IN LISTS _state_inputs)
@@ -189,6 +184,12 @@ genesisrecomp_runner_sources(RUNNER_SOURCES
 
 function(add_recomp_mode TARGET PREFIX GAME_DIR ROM PORT_NATIVE PORT_ORACLE)
     set(GAME "${S3_GAME_ROOT}/${GAME_DIR}")
+    set(INPUT_ROM "${GAME}/${ROM}")
+    if(GENESIS_BUILD_ROM_${PREFIX})
+        set(INPUT_ROM "${GENESIS_BUILD_ROM_${PREFIX}}")
+    elseif(GENESIS_BUILD_ROM AND GENESIS_BUILD_ROM_PREFIX STREQUAL PREFIX)
+        set(INPUT_ROM "${GENESIS_BUILD_ROM}")
+    endif()
     set(NATIVE_GAME "${GAME}")
     set(_generation_options)
     if(S3_RETAINED_GENERATION_DIR)
@@ -204,21 +205,21 @@ function(add_recomp_mode TARGET PREFIX GAME_DIR ROM PORT_NATIVE PORT_ORACLE)
         endif()
         list(APPEND GENERATED_SOURCES "${_retained}/${PREFIX}_dispatch.c" "${_retained}/${PREFIX}_layout.c")
         set(GENERATED_SOURCES_CYCLES "${_retained}/${PREFIX}_cycles.c")
-    elseif(S3_CLONE_PROGRAM_DIR AND EXISTS "${GAME}/${ROM}")
+    elseif(S3_CLONE_PROGRAM_DIR AND EXISTS "${INPUT_ROM}")
         set(NATIVE_GAME "${CMAKE_BINARY_DIR}/clone-inputs/${PREFIX}")
         file(GLOB _clone_game_inputs CONFIGURE_DEPENDS "${GAME}/*.toml" "${GAME}/*.csv" "${GAME}/*.txt")
         set_property(DIRECTORY APPEND PROPERTY CMAKE_CONFIGURE_DEPENDS
-            ${_clone_game_inputs} "${GAME}/${ROM}"
+            ${_clone_game_inputs} "${INPUT_ROM}"
             "${RECOMP_ROOT}/tools/sonic_disassembly.py"
             "${S3_CLONE_PROGRAM_DIR}/program.json" "${S3_CLONE_PROGRAM_DIR}/clone-driver.bin")
         execute_process(COMMAND "${Python3_EXECUTABLE}" -B "${CMAKE_SOURCE_DIR}/tools/clone_driver/prepare_native.py"
-            --program "${S3_CLONE_PROGRAM_DIR}" --game "${GAME}" --engine "${RECOMP_ROOT}" --output "${NATIVE_GAME}"
+            --program "${S3_CLONE_PROGRAM_DIR}" --game "${GAME}" --rom "${INPUT_ROM}" --engine "${RECOMP_ROOT}" --output "${NATIVE_GAME}"
             RESULT_VARIABLE _clone_prepare_rc)
         if(NOT _clone_prepare_rc EQUAL 0)
             message(FATAL_ERROR "Unable to prepare ${PREFIX} sound software generation")
         endif()
         list(APPEND _generation_options
-            ROM_PATH "${GAME}/${ROM}"
+            ROM_PATH "${INPUT_ROM}"
             SOFTWARE_OVERLAY_ADDRESS 0x400000
             SOFTWARE_OVERLAY_FILE "${S3_CLONE_PROGRAM_DIR}/clone-driver.bin")
     endif()
@@ -291,7 +292,12 @@ function(add_recomp_mode TARGET PREFIX GAME_DIR ROM PORT_NATIVE PORT_ORACLE)
         find_package(Git REQUIRED)
         set(SCD_BG_SOURCE "${S3_GAME_ROOT}/trilogy/background-source")
         set(SCD_BG_OUTPUT "${CMAKE_CURRENT_BINARY_DIR}/generated/scd-background")
-        file(GLOB_RECURSE SCD_BG_INPUTS CONFIGURE_DEPENDS "${SCD_BG_SOURCE}/src/*.C")
+        if(NOT EXISTS "${SCD_BG_SOURCE}/.git" OR NOT EXISTS "${SCD_BG_SOURCE}/src/TBL0.C")
+            message(FATAL_ERROR "Missing Sonic CD background source submodule. Run git submodule update --init game/trilogy/background-source (or clone recursively).")
+        endif()
+        file(GLOB SCD_BG_INPUTS CONFIGURE_DEPENDS
+            "${SCD_BG_SOURCE}/src/TBL0.C" "${SCD_BG_SOURCE}/src/ETC.C"
+            "${SCD_BG_SOURCE}/src/R*/SCR*.C")
         add_custom_command(
             OUTPUT "${SCD_BG_OUTPUT}/scd_background_profiles.inc"
                    "${SCD_BG_OUTPUT}/scd_background_profiles.manifest.json"
@@ -503,6 +509,22 @@ recomp_target_launcher_ui(SonicAndKnucklesRecomp
 add_executable(scd_pack_validate tools/scd_pack_validate.c
     game/trilogy/scd_resource.c game/trilogy/scd_pack.c)
 target_include_directories(scd_pack_validate PRIVATE "${CMAKE_SOURCE_DIR}/game/trilogy")
+set_target_properties(scd_pack_validate PROPERTIES RUNTIME_OUTPUT_DIRECTORY "${CMAKE_BINARY_DIR}/bin")
+# Source-build converters are colocated with the program, never found via cwd.
+file(GLOB _s3_import_scripts CONFIGURE_DEPENDS "${CMAKE_SOURCE_DIR}/tools/*.py")
+file(GLOB _s3_trilogy_scripts CONFIGURE_DEPENDS "${CMAKE_SOURCE_DIR}/tools/trilogy/*.py")
+foreach(_game_target Sonic3Recomp Sonic3KRecomp SonicAndKnucklesRecomp)
+    add_dependencies(${_game_target} scd_pack_validate)
+    add_custom_command(TARGET ${_game_target} POST_BUILD
+        COMMAND "${CMAKE_COMMAND}" -E make_directory "$<TARGET_FILE_DIR:${_game_target}>/tools/trilogy" "$<TARGET_FILE_DIR:${_game_target}>/tools/segacd"
+        COMMAND "${CMAKE_COMMAND}" -E copy_if_different ${_s3_import_scripts} "$<TARGET_FILE_DIR:${_game_target}>/tools"
+        COMMAND "${CMAKE_COMMAND}" -E copy_if_different ${_s3_trilogy_scripts} "$<TARGET_FILE_DIR:${_game_target}>/tools/trilogy"
+        COMMAND "${CMAKE_COMMAND}" -E copy_if_different
+            "${RECOMP_ROOT}/tools/segacd/owned_media.py" "${RECOMP_ROOT}/tools/segacd/disc_image.py" "${RECOMP_ROOT}/tools/segacd/sgcd_owned_extract.py"
+            "$<TARGET_FILE_DIR:${_game_target}>/tools/segacd"
+        VERBATIM)
+endforeach()
+
 set_source_files_properties("${CMAKE_SOURCE_DIR}/game/trilogy/scd_import.c" PROPERTIES
     COMPILE_DEFINITIONS "S3_CD_IMPORT_SOURCE=\"tools/import_sonic_cd.py\";S3_ROM_IMPORT_SOURCE=\"tools/import_campaign.py\";S3_CD_IMPORT_VALIDATOR=\"scd_pack_validate${CMAKE_EXECUTABLE_SUFFIX}\"")
 

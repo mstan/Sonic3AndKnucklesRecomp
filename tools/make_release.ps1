@@ -1,7 +1,7 @@
 # Stage allowlisted native binaries and dependency closures; never zip builds.
 param(
   [Parameter(Mandatory = $true)][string]$Version,
-  [string]$BuildDir = 'build-release/Release',
+  [string]$BuildDir = 'build-release/bin',
   [string]$Python = 'python',
   [string[]]$RuntimeBinDir = @(),
   [string]$EngineRoot = ''
@@ -10,6 +10,9 @@ $ErrorActionPreference = 'Stop'
 if ($Version -notmatch '^\d+\.\d+\.\d+(-[A-Za-z0-9.]+)?$') { throw 'Invalid version' }
 $root = Split-Path -Parent $PSScriptRoot
 $build = if ([IO.Path]::IsPathRooted($BuildDir)) { $BuildDir } else { Join-Path $root $BuildDir }
+$profileEngine = if ($EngineRoot) { $EngineRoot } elseif ($env:GENESIS_RECOMP_ROOT) { $env:GENESIS_RECOMP_ROOT } else { Join-Path $root 'segagenesisrecomp' }
+. "$profileEngine/tools/release/GenesisRelease.ps1"
+Assert-GenesisReleaseBuild -BuildDir $build
 $out = Join-Path $root 'release-stage'
 $modes = Get-Content -LiteralPath "$PSScriptRoot/release/modes.json" -Raw | ConvertFrom-Json
 $builderEngine = if ($EngineRoot) { $EngineRoot } else { Join-Path $root 'segagenesisrecomp' }
@@ -35,5 +38,5 @@ foreach ($mode in @('sonic3','sonic3k','sandk')) {
   $payloadExit = $LASTEXITCODE
   $ErrorActionPreference = 'Stop'
   if ($payloadExit) { throw 'Release payload validation failed' }
-  Complete-GenesisReleaseStage -StageDir $stage -Archive $zip -SearchDirs (@($build) + $RuntimeBinDir)
+  Complete-GenesisReleaseStage -BuildDir $build -StageDir $stage -Archive $zip -SearchDirs (@($build) + $RuntimeBinDir)
 }

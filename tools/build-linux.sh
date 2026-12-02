@@ -24,14 +24,17 @@ while [ $# -gt 0 ]; do
 done
 [[ "$VERSION" =~ ^[0-9]+\.[0-9]+\.[0-9]+(-[A-Za-z0-9.]+)?$ ]] || exit 2
 [[ "$JOBS" =~ ^[1-9][0-9]*$ ]] || exit 2
+PROFILE=quick
+[ "$PACKAGE" = 0 ] || PROFILE=release
 test "$(uname -m)" = x86_64
-cmake -S "$REPO" -B "$BUILD" -G 'Unix Makefiles' -DCMAKE_BUILD_TYPE=Release \
+cmake -S "$REPO" -B "$BUILD" -G 'Unix Makefiles' -DCMAKE_BUILD_TYPE=Release -DGENESIS_BUILD_PROFILE="$PROFILE" -DGENESIS_EXECUTION_PROFILE=hle \
     -DGENESIS_RECOMP_ROOT="$ENGINE" -DS3_BUILD_VERSION="$VERSION" \
     -DSONIC_REVERSE_DEBUG=OFF -DGEN_ENABLE_TRACE=OFF -DGEN_DEV_TRACE=OFF -DGENESIS_BUILD_COSIM=OFF \
     -DS3_CLONE_DRIVER_SUPPORT=ON -DGENESIS_Z80_RECOMP=OFF
 cmake --build "$BUILD" -j"$JOBS"
 [ "$PACKAGE" = 1 ] || exit 0
-python3 "$REPO/tools/make_campaign_builder.py" --out "$BUILD" \
+cmake -DGENESIS_RELEASE_BUILD_DIR="$BUILD" -P "$ENGINE/cmake/GenesisRequireRelease.cmake"
+python3 "$REPO/tools/make_campaign_builder.py" --out "$BUILD/bin" \
     --work "$BUILD/campaign-builder" --engine-root "$REPO/segagenesisrecomp"
 mkdir -p "$OUT" "$BUILD/appimage-tools"
 OUT=$(realpath "$OUT")
@@ -52,7 +55,7 @@ s=json.loads((Path(sys.argv[1])/'tools/release/modes.json').read_text())[sys.arg
 print('|'.join(str(s[k]) for k in ('target','title','short','boxart','size','product')))
 PY
     )
-    BIN="$BUILD/$target"
+    BIN="$BUILD/bin/$target"
     file "$BIN" | grep -q 'ELF 64-bit.*x86-64'
     APPDIR="$WORK/$mode.AppDir"
     mkdir -p "$APPDIR"
@@ -69,7 +72,7 @@ Terminal=false
 EOF
     "$LINUXDEPLOY" --appimage-extract-and-run --appdir "$APPDIR" --executable "$BIN" \
         --desktop-file "$WORK/$mode.desktop" --icon-file "$WORK/$mode.png"
-    python3 "$REPO/tools/release/stage_payload.py" --build "$BUILD" \
+    python3 "$REPO/tools/release/stage_payload.py" --build "$BUILD/bin" \
         --dest "$APPDIR/usr/bin" --version "$VERSION" --mode "$mode"
     python3 "$REPO/tools/release/linux_notices.py" "$APPDIR"
     rm -f "$APPDIR/AppRun"

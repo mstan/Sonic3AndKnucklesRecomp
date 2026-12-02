@@ -185,6 +185,8 @@ def main():
     ap.add_argument('--source',required=True,type=Path);ap.add_argument('--out',required=True,type=Path)
     ap.add_argument('--git',default='git',help='Git executable used to verify the pinned source')
     args=ap.parse_args();source=args.source.resolve()
+    if not (source/'.git').exists() or not (source/'src/TBL0.C').is_file():
+        ap.error('Missing background-source submodule; run git submodule update --init game/trilogy/background-source or clone recursively')
     git=[args.git,'-c','core.fsmonitor=false','-c','core.fscache=false','-c','core.preloadIndex=false','-C',str(source)]
     pin=subprocess.check_output(git+['rev-parse','HEAD'],text=True).strip()
     if pin!=PIN:raise ValueError('Unexpected decompilation pin: '+pin)

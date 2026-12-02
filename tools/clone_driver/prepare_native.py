@@ -9,6 +9,7 @@ def write(p,data):
 def main():
     ap=argparse.ArgumentParser(description=__doc__)
     for name in ('program','game','engine','output'):ap.add_argument('--'+name,type=Path,required=True)
+    ap.add_argument('--rom',type=Path,help='Original player-supplied ROM outside the source tree')
     a=ap.parse_args();program,game,engine,out=(getattr(a,k).resolve() for k in ('program','game','engine','output'))
     if out==game or out.is_relative_to(game) or out==engine or out.is_relative_to(engine):ap.error('Output must be separate from source')
     sys.path.insert(0, str(engine / "tools/clone_driver"))
@@ -16,7 +17,7 @@ def main():
     info=json.loads((program/'program.json').read_text());payload=(program/'clone-driver.bin').read_bytes()
     magic,*fields=HEADER.unpack_from(payload)
     if magic!=b'S3CR' or info['source']!=SOURCE_COMMIT or info['sha256']!=hashlib.sha256(payload).hexdigest() or any(info[k]!=v for k,v in zip(FIELDS,fields)):ap.error('Software image identity mismatch')
-    mode=game.name;rom=(game/(mode+'.bin')).read_bytes();image=rom+b'\xff'*(0x400000-len(rom))+payload
+    mode=game.name;rom=(a.rom if a.rom else game/(mode+'.bin')).read_bytes();image=rom+b'\xff'*(0x400000-len(rom))+payload
     spec=importlib.util.spec_from_file_location('disasm',engine/'tools/sonic_disassembly.py');module=importlib.util.module_from_spec(spec);spec.loader.exec_module(module)
     labels=module.symbols(program/'driver.lst',image)
     entries={info[k] for k in ('initialise','update','queue_music','queue_sfx','queue_extra','guarded_update','pcm_idle','stop_all','megapcm_load_driver','megapcm_load_table')}
