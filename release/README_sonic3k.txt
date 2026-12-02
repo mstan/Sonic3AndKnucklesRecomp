@@ -59,7 +59,7 @@ reinstallation. Quickstates, rewind and netplay are unavailable with these mods.
 LICENSE AND SOURCE
 Project: PolyForm Noncommercial 1.0.0 (see LICENSE).
 Third-party notices: THIRD-PARTY-LICENSES.md and licenses/.
-Exact source and dependency commits: build-info.json.
+Exact source and dependency commits: SOURCE.json.
 Source: https://github.com/mstan/Sonic3AndKnucklesRecomp
 This project is not affiliated with or endorsed by SEGA.
 

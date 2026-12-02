@@ -381,6 +381,10 @@
         {
           "source": "docs/CLONE_DRIVER_NOTICES.txt",
           "destination": "CLONE_DRIVER_NOTICES.txt"
+        },
+        {
+          "source": "tools/megamix/data",
+          "destination": "tools/megamix/data"
         }
       ]
     },
@@ -919,6 +923,10 @@
         {
           "source": "docs/CLONE_DRIVER_NOTICES.txt",
           "destination": "CLONE_DRIVER_NOTICES.txt"
+        },
+        {
+          "source": "tools/megamix/data",
+          "destination": "tools/megamix/data"
         }
       ],
       "source_options": [
@@ -1275,6 +1283,10 @@
         {
           "source": "docs/CLONE_DRIVER_NOTICES.txt",
           "destination": "CLONE_DRIVER_NOTICES.txt"
+        },
+        {
+          "source": "tools/megamix/data",
+          "destination": "tools/megamix/data"
         }
       ]
     }
@@ -1383,6 +1395,78 @@
       {
         "source": "@build@/bin/scd_pack_validate@exe@",
         "destination": "scd_pack_validate@exe@"
+      },
+      {
+        "source": "release/README.txt",
+        "destination": "README.txt",
+        "substitute_version": true
+      },
+      {
+        "source": "release/README_sonic3.txt",
+        "destination": "README_sonic3.txt",
+        "substitute_version": true,
+        "programs": [
+          "Sonic3Recomp"
+        ]
+      },
+      {
+        "source": "release/README_sonic3k.txt",
+        "destination": "README_sonic3k.txt",
+        "substitute_version": true,
+        "programs": [
+          "Sonic3KRecomp"
+        ]
+      },
+      {
+        "source": "release/README_sandk.txt",
+        "destination": "README_sandk.txt",
+        "substitute_version": true,
+        "programs": [
+          "SonicAndKnucklesRecomp"
+        ]
+      },
+      {
+        "source": "docs/SOUND_DRIVER_MODS.md",
+        "destination": "docs/SOUND_DRIVER_MODS.md"
+      },
+      {
+        "source": "docs/EVENT_MUSIC.md",
+        "destination": "docs/EVENT_MUSIC.md"
+      },
+      {
+        "source": "docs/STAGE_PACKS.md",
+        "destination": "docs/STAGE_PACKS.md",
+        "programs": [
+          "Sonic3KRecomp"
+        ]
+      },
+      {
+        "source": "docs/MEGAMIX_STAGE_PACK.md",
+        "destination": "docs/MEGAMIX_STAGE_PACK.md",
+        "programs": [
+          "Sonic3KRecomp"
+        ]
+      },
+      {
+        "source": "docs/SHADOW_CHARACTER.md",
+        "destination": "docs/SHADOW_CHARACTER.md",
+        "programs": [
+          "Sonic3KRecomp"
+        ]
+      },
+      {
+        "source": "docs/SONIC_CD.md",
+        "destination": "docs/SONIC_CD.md",
+        "programs": [
+          "Sonic3KRecomp"
+        ]
+      },
+      {
+        "source": "docs/SONIC_CD_VALIDATION.md",
+        "destination": "docs/SONIC_CD_VALIDATION.md",
+        "programs": [
+          "Sonic3KRecomp"
+        ]
       }
     ]
   }

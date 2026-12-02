@@ -1,79 +1,64 @@
 # Releasing the Sonic 3 family
 
-Release all three native targets: Sonic3Recomp, Sonic3KRecomp and
-SonicAndKnucklesRecomp. Build from a clean committed checkout with initialized
-submodules and the owner's ROMs in `game/<mode>/<mode>.bin`. Never distribute
-those ROMs, generated art, settings, saves or developer builds.
+Use the shared engine pipeline for Sonic3Recomp, Sonic3KRecomp and
+SonicAndKnucklesRecomp. Release only from a clean, committed default-branch
+checkout with recursive dependencies initialized. Merge the engine first and
+pin the title to its actual default-branch commit before producing packages.
+Keep cartridge images, extracted content, generated C, saves and settings out
+of the release payload. Preserve repository visibility.
 
-## Windows x64
+## Build an optimized candidate
 
-```powershell
-./tools/build-windows.ps1 -Version 0.8.0 -Python C:/path/to/python.exe
-```
+Python 3, Git, CMake 3.24 or newer and Ninja are required. Windows uses MinGW-w64;
+Linux uses a native GCC/Clang toolchain and SDL2 development files. See
+[docs/BUILDING.md](docs/BUILDING.md) for source setup and image identities.
 
-Requires Visual Studio 2022 C++ tools, CMake and Python. `-CMake`, `-BuildDir`
-and `-NoPackage` are available. Production builds disable tracing, reverse
-debugging and co-simulation, and use the static MSVC runtime. Packaging creates
-one ZIP per game in `release-stage/`, with the executable, its verified DLL
-closure, launcher assets, licenses and exact build metadata. The packager
-rejects stale versions/commits, dirty inputs and unpinned submodules.
-
-## Linux x86_64
-
-On Ubuntu 24.04 install `build-essential cmake pkg-config libsdl2-dev
-libgl1-mesa-dev curl python3 patchelf imagemagick` and run:
+For example, build Sonic 3 with its original, unchanged image:
 
 ```sh
-bash tools/build-linux.sh --version 0.8.0 --jobs 8
+python segagenesisrecomp/tools/build_title.py --title . --program Sonic3Recomp --rom /path/to/sonic3.bin --build-dir /path/to/build-release --profile release
 ```
 
-`--build DIR`, `--out DIR` and `--no-package` are available. An ext4 build
-directory is recommended under WSL. The script downloads versioned,
-SHA-verified linuxdeploy/appimagetool images, reuses the verified embedded
-runtime, bundles each game's library closure and distribution notices, and
-runs the AppImage layout gate. Three AppImages land in `release-linux/`.
+Repeat for Sonic3KRecomp and SonicAndKnucklesRecomp with their matching images,
+or build the three together as described in the build guide. The manifest's
+version is the source of the embedded version. Quick trees and LLE builds
+cannot be packaged as player releases.
 
-The AppRun entry point refreshes release-owned launcher assets next to the
-AppImage and preserves settings, ROM selection, mod settings and saves.
-Adjacent ROM discovery checks the variant's size and product header. Optional
-gameplay, campaign and audio mods remain off by default; widescreen uses Fit
-to screen and replay diagnostics are enabled. Clone Driver software is required
-in production builds; its notices and ROM-derived audio documentation accompany
-each package. The directory must be writable. FUSE-free launch uses
-`--appimage-extract-and-run`. Ubuntu 24.04 determines the minimum glibc 2.39
-baseline; older distributions and Steam Deck require separate validation.
+## Package on the target host
 
-## Validate and publish
+Create one archive per selected program. The shared packager builds frozen
+converter tools from their tracked sources; install its pinned tool dependencies
+from `segagenesisrecomp/tools/release/requirements.txt` in the build environment.
 
-1. Run CTest for both production builds. Use `tools/verify_release.py` for each
-   actual package and its owner ROM. It checks attract state/audio hashes,
-   native/wide title captures, every widescreen attract demo (including Blue
-   Spheres), mod titles, empty/existing saves, widescreen file-select scrolling
-   and its end cards, and Knuckles
-   gameplay. Linux `--reference` can point at the Windows evidence to compare
-   every captured pixel and RAM/VRAM byte. Add `--launcher` to capture launcher
-   and controller pages (hidden; Xvfb on Linux). Pillow is required. For
-   Sonic3KRecomp also pass `--sonic-cd-disc`, `--megamix-rom`, `--sonic1-rom`
-   and `--sonic2-rom` (owner inputs, Python 3.11+): the package's own tools
-   import/convert them, the CD import must match the qualified hashes, and the
-   game must enter each campaign/character and stay stock with switches off.
-2. Smoke-test the packaged launcher on both platforms with its assets. Confirm
-   Windows starts with a system-only PATH and Linux passes state/ROM discovery,
-   relocation and read-only payload checks. Keep evidence under `build*/`.
-3. Merge the release tooling/notes to `main`, then reconfigure and package from
-   that exact clean commit. `build-info.json` must identify the tag target and
-   the committed engine/UI/disassembly pins. Keep repository visibility as-is.
-4. Tag `v0.8.0`, publish the three ZIPs, three AppImages and `SHA256SUMS.txt`.
-   Verify the remote tag, `origin/main`, asset names/sizes and uploaded SHA256s.
+Windows ZIP example:
 
-Do not zip a build folder. All staging uses explicit native targets and
-allowlisted assets; package contents are audited before publication. The
-project license and full third-party notices accompany every package.
+```sh
+python segagenesisrecomp/tools/package_title.py --title title.json --build-dir /path/to/build-release --platform windows --program Sonic3Recomp --output /path/to/artifacts/Sonic3Recomp-windows-x64-v0.8.22.zip
+```
 
-## Provenance
+Linux AppImage example, run on the Linux build host:
 
-Adapted from RocketKnightAdventuresRecomp `70ebd85` (v0.1.1), including its
-Windows dependency closure, payload/notices staging, pinned AppImage tools,
-state/layout gate and packaged cross-platform validation approach. Those
-scripts originated in SuperMarioWorldRecomp `55628231b1fe683fe96062ce5a7f322ab05ed8b3`.
-The shared engine and launcher pins are unchanged by release packaging.
+```sh
+python segagenesisrecomp/tools/package_title.py --title title.json --build-dir /path/to/build-release --platform linux --format appimage --program Sonic3Recomp --output /path/to/artifacts/Sonic3Recomp-linux-x86_64-v0.8.22.AppImage
+```
+
+Use the current manifest version in output names. `--format tar` produces a
+Linux archive with relative launch wrappers instead of an AppImage. Repeat
+with each other program name; shared Windows ZIP packaging can also select
+multiple programs. The Linux build host determines the minimum system-library
+baseline, so choose a builder compatible with the intended target.
+
+`distribution.resources` declares the shared README, selected variant README
+and feature guides. `substitute_version` replaces `@VERSION@` only in staged
+text. The engine adds launcher assets, feedback/replay tools, dependency notices
+and build/source identities. No package is assembled by copying an entire build
+folder, and source resources are not changed while staging.
+
+## Delivery
+
+Review the emitted source identities, checksum, runtime closure and package
+contents. Preserve accepted individual gameplay and sound results; packaging
+must not create a duplicate listening or gameplay gate. Publish only when the
+release is authorized, from the exact merged source commit, and verify uploaded
+asset hashes. Keep one current archive per game in delivery folders and preserve
+players' saved settings and native saves when replacing it.
