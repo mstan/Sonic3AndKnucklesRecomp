@@ -1,8 +1,14 @@
-# Sonic CD implementation handoff
+# Sonic CD implementation handoff (historical)
 
 Current integration findings, qualified evidence and remaining gates are tracked
 in [SONIC_CD_VALIDATION.md](SONIC_CD_VALIDATION.md). Historical checkpoints below
 retain their original scope and are superseded by that working ledger.
+
+The implementation checkpoints and release-script names below are historical.
+Current source builds and releases use the shared Genesis engine pipeline in
+[BUILDING.md](BUILDING.md) and [../RELEASING.md](../RELEASING.md). Disc and ISO
+reads now use the engine's `segacd.owned_media` module; the former title-owned
+`scd_iso.py` and `scd_media.py` adapters have been removed.
 
 ## Current owner direction (supersedes older sequencing below)
 

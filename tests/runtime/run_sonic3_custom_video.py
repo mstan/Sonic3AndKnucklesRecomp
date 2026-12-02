@@ -26,9 +26,9 @@ def _engine_root():
     return root / ("engine-local" if (root / "engine-local").is_dir() else "segagenesisrecomp")
 
 
-# The debug-socket request helper is shared engine tooling (Sonic 1 harness).
-sys.path.insert(0, str(_engine_root() / "tests" / "runtime"))
-from run_sonic1_custom_video import command  # noqa: E402
+# Debug-socket requests use the shared engine transport.
+sys.path.insert(0, str(_engine_root() / "tools"))
+from genesis_tcp import command  # noqa: E402
 
 
 def timeline(variant="sonic3k"):

@@ -1,5 +1,6 @@
 """ROM-free disc-format and hostile-input contract tests."""
 import importlib.util
+import os
 from pathlib import Path
 import struct
 import sys
@@ -9,9 +10,9 @@ from unittest.mock import patch
 import zipfile
 import stat
 
-sys.path.insert(0, str(Path(__file__).resolve().parents[2] / 'tools' / 'trilogy'))
-from scd_iso import Disc, RAW, USER
-from scd_media import open_disc
+sys.path.insert(0, str(Path(os.environ.get('GENESIS_RECOMP_ROOT',
+    Path(__file__).resolve().parents[2] / 'segagenesisrecomp')) / 'tools'))
+from segacd.owned_media import Disc, RAW, USER, open_disc
 
 
 def both(b, offset, value, width=4):
@@ -108,7 +109,7 @@ class DiscTests(unittest.TestCase):
             z.writestr('a.iso', b''.join(self.sectors));z.writestr('b.iso', b''.join(self.sectors))
         with self.assertRaises(ValueError), open_disc(archive, self.root):
             pass
-        with patch('scd_media.MAX_EXPANDED', 1):
+        with patch('segacd.owned_media.MAX_EXPANDED', 1):
             with self.assertRaises(ValueError), open_disc(archive, self.root):
                 pass
         self.assertFalse(list(self.root.glob('.media-*')))

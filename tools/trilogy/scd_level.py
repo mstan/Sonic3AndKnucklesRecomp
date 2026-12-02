@@ -1664,7 +1664,7 @@ def convert(lv, base, glyphs, s3k):
 
 def main(argv=None):
     ap = argparse.ArgumentParser(description=__doc__.split('\n')[0])
-    ap.add_argument('--disc', required=True, help="the disc's files (scd_iso.py)")
+    ap.add_argument('--disc', required=True, help='directory prepared by the shared disc importer')
     ap.add_argument('--out', default=str(ROOT / 'build' / 'Release' / 'scd.bin'))
     ap.add_argument('--window', type=lambda s: int(s, 0), default=WINDOW)
     ap.add_argument('--only', help='level names, e.g. R11A,R11B')

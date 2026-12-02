@@ -1,5 +1,6 @@
 def game = file(providers.gradleProperty('genesisTitle').get())
 def engine = rootProject.projectDir.parentFile.parentFile
+// The engine stages segacd Disc/open_disc beside these title converter recipes.
 def modes = [
     sonic3: [applicationId:'com.mstan.sonic3recomp', title:'Sonic 3',
         romCrc:'9BC192CE', romSize:2097152, target:'Sonic3Recomp',

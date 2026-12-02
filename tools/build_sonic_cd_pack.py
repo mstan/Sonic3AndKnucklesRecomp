@@ -18,8 +18,10 @@ import zlib
 import zipfile
 
 ROOT = Path(__file__).resolve().parents[1]
+sys.path.insert(0, str(Path(os.environ.get('GENESIS_RECOMP_ROOT',
+    ROOT / 'segagenesisrecomp')) / 'tools'))
 sys.path.insert(0, str(ROOT / 'tools' / 'trilogy'))
-from scd_iso import Disc
+from segacd.owned_media import Disc, open_disc
 from scd_resource import CONTENT_NAMES, US_SHA256, WINDOW, write_pack, validate_pack
 
 
@@ -55,7 +57,6 @@ def main(argv=None, *, source=None, validate_on_install=False):
     args = ap.parse_args(argv)
     try:
         if source is None:
-            from scd_media import open_disc
             args.out.resolve().parent.mkdir(parents=True, exist_ok=True)
             with open_disc(args.cue, args.out.resolve().parent) as opened:
                 return main(argv, source=opened, validate_on_install=validate_on_install)

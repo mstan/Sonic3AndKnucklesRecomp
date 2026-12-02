@@ -20,6 +20,10 @@ Select the original cartridge in the app, then use Mods for owned-media
 campaigns, donor soundtracks and custom music. Document selection and Python
 conversion are shared engine mechanisms; this title supplies its converters.
 
+The shared `segacd.owned_media` package handles disc containers, ISO files and
+CD audio tracks. The engine stages it alongside the title's campaign recipes
+and data; no title-owned disc parser is needed.
+
 See the engine's [Android guide](../segagenesisrecomp/docs/ANDROID.md) for
 prerequisites, caches, packaging and signing. Build and device review results
 must be recorded separately.
