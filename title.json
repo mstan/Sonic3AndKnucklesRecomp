@@ -70,7 +70,9 @@
         "@engine@/runner/sound/smps/sonic3_prototype_pcm.c",
         "@engine@/runner/sound/smps/sonic3_sound_legacy.c",
         "@engine@/external/m68k-recomp-core/runtime/m68k_step.c",
-        "game/trilogy/scd_import.c"
+        "game/trilogy/scd_import.c",
+        "@engine@/components/sonic/frame_data.c",
+        "@engine@/components/sonic/frame_data.h"
       ],
       "includes": [
         "game/common",
@@ -78,7 +80,8 @@
         "@engine@/runner/sound/smps",
         "@engine@/external/m68k-recomp-core/runtime",
         "@build@/@prefix@-kos-native",
-        "@build@/generated/scd-background"
+        "@build@/generated/scd-background",
+        "@engine@/components"
       ],
       "libraries": [
         "sonic3_vgm_music"
@@ -513,7 +516,9 @@
         "game/trilogy/trilogy_ss.c",
         "game/trilogy/trilogy_thumbs.c",
         "game/trilogy/trilogy_titlecard.c",
-        "game/trilogy/trilogy_water.c"
+        "game/trilogy/trilogy_water.c",
+        "@engine@/components/sonic/frame_data.c",
+        "@engine@/components/sonic/frame_data.h"
       ],
       "includes": [
         "game/common",
@@ -521,7 +526,8 @@
         "@engine@/runner/sound/smps",
         "@engine@/external/m68k-recomp-core/runtime",
         "@build@/@prefix@-kos-native",
-        "@build@/generated/scd-background"
+        "@build@/generated/scd-background",
+        "@engine@/components"
       ],
       "libraries": [
         "sonic3_vgm_music"
@@ -959,7 +965,9 @@
         "game/common/sonic3_knuckles_menu.c",
         "game/common/sonic3_title_art.c",
         "game/common/sonic3_mods.c",
-        "game/trilogy/scd_import.c"
+        "game/trilogy/scd_import.c",
+        "@engine@/components/sonic/frame_data.c",
+        "@engine@/components/sonic/frame_data.h"
       ],
       "includes": [
         "game/common",
@@ -967,7 +975,8 @@
         "@engine@/runner/sound/smps",
         "@engine@/external/m68k-recomp-core/runtime",
         "@build@/@prefix@-kos-native",
-        "@build@/generated/scd-background"
+        "@build@/generated/scd-background",
+        "@engine@/components"
       ],
       "libraries": [
         "sonic3_vgm_music"

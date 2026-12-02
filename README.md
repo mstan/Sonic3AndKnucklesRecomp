@@ -237,8 +237,55 @@ These optional campaigns and characters are still experimental. If something
 goes wrong, [report an issue](https://github.com/mstan/Sonic3AndKnucklesRecomp/issues)
 with your game version, enabled mods and a screenshot if possible.
 
-Want to build or contribute? See the [build guide](docs/BUILDING.md) and
-[release guide](RELEASING.md).
+Want to build or contribute? The engine owns the
+[build and packaging guide](https://github.com/mstan/segagenesisrecomp/blob/master/docs/BUILDING.md).
+
+## Build from source
+
+Clone recursively, then use the shared engine command. Install CMake 3.24+,
+Python 3.11+, Git, Ninja, SDL2 development files and a C/C++ toolchain. Windows
+uses MinGW GCC/G++; Linux uses Clang or GCC with OpenGL development packages;
+macOS uses Apple Clang.
+
+```sh
+git clone --recursive https://github.com/mstan/Sonic3AndKnucklesRecomp.git
+cd Sonic3AndKnucklesRecomp
+python segagenesisrecomp/tools/build_title.py --title . --program Sonic3KRecomp --rom "/path/to/original/sonic3k.bin" --build-dir ../build/sonic3k
+```
+
+Open `../build/sonic3k/bin/Sonic3KRecomp` (`.exe` on Windows), select your ROM,
+then choose **PLAY**. This is an incremental quick build with native execution
+and counted interpreter fallbacks. The engine reads the original ROM without
+changing it; generated code stays in the build directory.
+
+`--program` selects a target declared in `title.json`: `Sonic3Recomp`,
+`Sonic3KRecomp`, or `SonicAndKnucklesRecomp`. To build all three, omit that
+selection and supply their original ROMs in manifest order:
+
+```sh
+python segagenesisrecomp/tools/build_title.py --title . --rom "/path/to/original/sonic3.bin" --rom "/path/to/original/sonic3k.bin" --rom "/path/to/original/sandk.bin" --build-dir ../build/sonic3-family
+```
+
+### Optimized release packages
+
+Use clean default-branch source and the committed engine and UI pins. Build the
+selected program with `--profile release`, then use the shared packager:
+
+```sh
+python segagenesisrecomp/tools/build_title.py --title . --program Sonic3KRecomp --rom "/path/to/original/sonic3k.bin" --build-dir ../build/sonic3k-release --profile release
+python segagenesisrecomp/tools/package_title.py --title title.json --build-dir ../build/sonic3k-release --program Sonic3KRecomp --platform windows --output ../packages/Sonic3KRecomp-windows-x64.zip
+```
+
+On a Linux build host, use `--platform linux --format appimage` and an
+`.AppImage` output name. Each AppImage contains one selected program.
+The packager refuses quick and LLE trees, includes the declared source-built
+converter and validator, and excludes the original game images.
+
+Build hosts install the engine's
+[release requirements](https://github.com/mstan/segagenesisrecomp/blob/master/tools/release/requirements.txt).
+Use `--tools-python /path/to/build-python` when the converter dependencies are
+installed in a separate interpreter. Release players do not need Python or
+a compiler. Packaging creates an archive; publishing is a separate step.
 
 ## Credits and license
 
