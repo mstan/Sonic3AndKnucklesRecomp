@@ -11,7 +11,9 @@ target_include_directories(scd_geometry_test PRIVATE "${CMAKE_SOURCE_DIR}/game/t
 add_test(NAME scd_geometry COMMAND scd_geometry_test)
 add_executable(scd_background_test runtime/scd_background_test.c
     "${CMAKE_SOURCE_DIR}/game/trilogy/scd_background.c")
-target_include_directories(scd_background_test PRIVATE "${CMAKE_SOURCE_DIR}/game/trilogy")
+target_include_directories(scd_background_test PRIVATE "${CMAKE_SOURCE_DIR}/game/trilogy"
+    "${CMAKE_BINARY_DIR}/generated/scd-background")
+add_dependencies(scd_background_test Sonic3CdBackgroundProfiles)
 add_test(NAME scd_background COMMAND scd_background_test)
 add_executable(scd_pack_graph_test runtime/scd_pack_graph_test.c
     "${CMAKE_SOURCE_DIR}/game/trilogy/scd_resource.c")

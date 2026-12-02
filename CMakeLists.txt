@@ -48,6 +48,7 @@ else()
     message(STATUS "engine: committed segagenesisrecomp/ submodule")
 endif()
 set(RUNNER_ROOT "${RECOMP_ROOT}/runner")
+include("${RECOMP_ROOT}/cmake/GenesisBuildProfile.cmake" OPTIONAL)
 
 option(GENESIS_Z80_RECOMP
     "Run a Genesis sound Z80 through a flat statically-recompiled backend" OFF)
@@ -252,6 +253,10 @@ function(add_recomp_mode TARGET PREFIX GAME_DIR ROM PORT_NATIVE PORT_ORACLE)
     # bookmark semantics do not depend on a suspended C call continuation.
     find_package(Python3 COMPONENTS Interpreter REQUIRED)
     set(KOS_DIR "${CMAKE_CURRENT_BINARY_DIR}/${PREFIX}-kos-native")
+    set(KOS_ROM "${GENERATED_SOURCES_ROM}")
+    if(NOT KOS_ROM)
+        set(KOS_ROM "${GAME}/${ROM}")
+    endif()
     set(KOS_CORE "${RECOMP_ROOT}/external/m68k-recomp-core/runtime")
     set(KOS_NATIVE "${KOS_DIR}/sonic3_kos_native_module.c")
     foreach(SHARD RANGE 0 31)
@@ -264,9 +269,9 @@ function(add_recomp_mode TARGET PREFIX GAME_DIR ROM PORT_NATIVE PORT_ORACLE)
     endforeach()
     add_custom_command(OUTPUT ${KOS_NATIVE} "${KOS_DIR}/sonic3_kos_native.h"
         COMMAND "${Python3_EXECUTABLE}" "${CMAKE_SOURCE_DIR}/tools/gen_kos_native.py"
-            --compiler "$<TARGET_FILE:M68kStepRecomp>" --rom "${GAME}/${ROM}"
+            --compiler "$<TARGET_FILE:M68kStepRecomp>" --rom "${KOS_ROM}"
             --out "${KOS_DIR}" --mode "${GAME_DIR}"
-        DEPENDS M68kStepRecomp "${GAME}/${ROM}" "${CMAKE_SOURCE_DIR}/tools/gen_kos_native.py"
+        DEPENDS M68kStepRecomp "${KOS_ROM}" "${CMAKE_SOURCE_DIR}/tools/gen_kos_native.py"
         VERBATIM)
     list(APPEND SHARED_SRC "${S3_GAME_COMMON}/sonic3_kos.c"
         "${KOS_CORE}/m68k_step.c" ${KOS_NATIVE})
@@ -281,6 +286,27 @@ function(add_recomp_mode TARGET PREFIX GAME_DIR ROM PORT_NATIVE PORT_ORACLE)
             "${S3_GAME_COMMON}/sonic3_mods.c")
     endif()
     if(PREFIX STREQUAL "sonic3k")
+        # The CC0 background source is a pinned input of a recursive clone.
+        # Its transcription is generated in this build, never committed.
+        find_package(Git REQUIRED)
+        set(SCD_BG_SOURCE "${S3_GAME_ROOT}/trilogy/background-source")
+        set(SCD_BG_OUTPUT "${CMAKE_CURRENT_BINARY_DIR}/generated/scd-background")
+        file(GLOB_RECURSE SCD_BG_INPUTS CONFIGURE_DEPENDS "${SCD_BG_SOURCE}/src/*.C")
+        add_custom_command(
+            OUTPUT "${SCD_BG_OUTPUT}/scd_background_profiles.inc"
+                   "${SCD_BG_OUTPUT}/scd_background_profiles.manifest.json"
+            COMMAND "${CMAKE_COMMAND}" -E make_directory "${SCD_BG_OUTPUT}"
+            COMMAND "${Python3_EXECUTABLE}" -B
+                "${CMAKE_SOURCE_DIR}/tools/trilogy/scd_background_generate.py"
+                --git "${GIT_EXECUTABLE}" --source "${SCD_BG_SOURCE}"
+                --out "${SCD_BG_OUTPUT}/scd_background_profiles.inc"
+            DEPENDS "${CMAKE_SOURCE_DIR}/tools/trilogy/scd_background_generate.py"
+                    ${SCD_BG_INPUTS}
+            COMMENT "Generating Sonic CD background profiles"
+            VERBATIM)
+        list(APPEND SHARED_SRC "${SCD_BG_OUTPUT}/scd_background_profiles.inc")
+        add_custom_target(Sonic3CdBackgroundProfiles
+            DEPENDS "${SCD_BG_OUTPUT}/scd_background_profiles.inc")
         file(GLOB STAGE_PACK_SOURCES CONFIGURE_DEPENDS "${S3_GAME_ROOT}/trilogy/*.c")
         # The CD deformation transcription intentionally wraps original
         # fixed-width accumulators. Qualify these
@@ -295,6 +321,7 @@ function(add_recomp_mode TARGET PREFIX GAME_DIR ROM PORT_NATIVE PORT_ORACLE)
     # enforcement that no AGPL header can be compiled into a release binary
     # (clowncommon is ISC-permissive, vendored at runner/external/clowncommon).
     set(INCLUDES_NATIVE
+        ${SCD_BG_OUTPUT}
         "${KOS_DIR}" "${KOS_CORE}"
         "${RUNNER_ROOT}" "${RUNNER_ROOT}/include" "${RUNNER_ROOT}/video"
         "${RUNNER_ROOT}/external/ymfm/src"
@@ -350,14 +377,6 @@ function(add_recomp_mode TARGET PREFIX GAME_DIR ROM PORT_NATIVE PORT_ORACLE)
                 COMMAND ${CMAKE_COMMAND} -E copy_if_different
                     "${SDL2_BUNDLED}/lib/x64/SDL2.dll" "$<TARGET_FILE_DIR:${t}>"
                 COMMENT "Copying SDL2.dll for ${t}")
-            # Bring-your-own ROM: copy next to the exe only if present. ROMs are
-            # gitignored and never committed/distributed (see RELEASING.md).
-            if(EXISTS "${GAME}/${ROM}")
-                add_custom_command(TARGET ${t} POST_BUILD
-                    COMMAND ${CMAKE_COMMAND} -E copy_if_different
-                        "${GAME}/${ROM}" "$<TARGET_FILE_DIR:${t}>/${ROM}"
-                    COMMENT "Copying ${ROM} for ${t}")
-            endif()
         endif()
     endforeach()
 
@@ -485,7 +504,7 @@ add_executable(scd_pack_validate tools/scd_pack_validate.c
     game/trilogy/scd_resource.c game/trilogy/scd_pack.c)
 target_include_directories(scd_pack_validate PRIVATE "${CMAKE_SOURCE_DIR}/game/trilogy")
 set_source_files_properties("${CMAKE_SOURCE_DIR}/game/trilogy/scd_import.c" PROPERTIES
-    COMPILE_DEFINITIONS "S3_CD_IMPORT_SOURCE=\"${CMAKE_SOURCE_DIR}/tools/import_sonic_cd.py\";S3_ROM_IMPORT_SOURCE=\"${CMAKE_SOURCE_DIR}/tools/import_campaign.py\";S3_CD_IMPORT_VALIDATOR=\"$<TARGET_FILE:scd_pack_validate>\"")
+    COMPILE_DEFINITIONS "S3_CD_IMPORT_SOURCE=\"tools/import_sonic_cd.py\";S3_ROM_IMPORT_SOURCE=\"tools/import_campaign.py\";S3_CD_IMPORT_VALIDATOR=\"scd_pack_validate${CMAKE_EXECUTABLE_SUFFIX}\"")
 
 # Optional developer target. Release packagers always freeze/stage this helper;
 # ordinary native builds do not require the PyInstaller/Pillow build packages.
