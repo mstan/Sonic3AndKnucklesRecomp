@@ -51,6 +51,6 @@ stages retains their progress; enabled Mighty or Shadow can still appear in
 other available campaigns. Disabling a character retains its saved identity.
 Quickstates, rewind and online play are unavailable with these additions.
 
-MeGaMix and its character designs are by
+MeGaMix and its characters are by
 [Team MeGaMix](https://www.headcannon.com/TeamMegamix/). The campaign integration
 also adapts [Sonic Anthology](https://github.com/sonsegajp/SonicAnthology).
