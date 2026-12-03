@@ -23,7 +23,7 @@ Mods offers separate, off-by-default options for unused Competition course
 cards, the Mushroom Valley name, original zone order, prototype music,
 prototype palettes, early badnik art and prototype backgrounds. Original zone
 order places Flying Battery before IceCap. These options apply to supported
-original campaigns; imported campaigns retain their own content.
+original campaigns; additional campaigns retain their own content.
 
 Gameplay options also offer **All emeralds in No Save**, disabled by default.
 It grants seven Chaos Emeralds in the standalone games and all fourteen
@@ -72,9 +72,9 @@ local play in Sonic 3, Sonic & Knuckles and the combined game:
   emerald and 50-ring requirements apply. Ordinary shield actions remain
   available without Up; Mighty and Shadow keep their own controls.
 - **Sonic 1 checkpoint bonus stages**, in the combined game, adds entry stars
-  above activated imported Sonic 1 checkpoints when you have at least 20 rings.
+  above activated Sonic 1 campaign checkpoints when you have at least 20 rings.
   Jump into the stars to visit a native bonus stage and return to the checkpoint.
-- **Tails giant-ring follow**, in imported Sonic 1 acts, lets a nearby companion
+- **Tails giant-ring follow**, in additional Sonic 1 acts, lets a nearby companion
   run and jump after you into the end-of-act ring. He enters when he reaches it;
   distant or missing companions keep normal behavior.
 
@@ -84,7 +84,7 @@ local play in Sonic 3, Sonic & Knuckles and the combined game:
 
 The combined campaign brings together **46 zones**, including the final boss
 areas. These are actual **Sonic3KRecomp** captures, mixing Sonic, Tails,
-Knuckles, Mighty and Shadow, including their Tails pairings. Imported stages
+Knuckles, Mighty and Shadow, including their Tails pairings. Additional stages
 use S3K movement and abilities. Extra campaigns and characters are experimental
 and require your own supported game inputs.
 
@@ -179,16 +179,17 @@ Enable whichever campaigns you want. They play in this order:
 You can enable Mighty or Shadow without enabling Megamix stages. Selecting
 the MeGaMix cartridge once serves all three options.
 
-For **Sonic CD**, select your disc under the mod's **Files** and wait for the
-import to finish before pressing PLAY. **No Sega CD BIOS is needed for this
-mod.** It uses Sonic 3 & Knuckles' characters and abilities. For the original
+For **Sonic CD**, select your disc under the mod's **Files**. The game prepares
+its stages and music automatically and shows progress. **No Sega CD BIOS is
+needed for this mod.** It uses Sonic 3 & Knuckles' characters and abilities. For the original
 Sonic CD experience, see [SonicCDRecomp](https://github.com/mstan/SonicCDRecomp).
 
 Under each mod's **Files**, select its original cartridge, ROM ZIP or supported
 disc image. The game prepares the additional stages or characters automatically
 before Play and shows progress. If an update needs new data, it uses the remembered
 original image again. Original files, selected options and saved progress remain
-unchanged. If an original file is no longer available, select its new location.
+unchanged. Valid prepared stages remain playable if an original is unavailable.
+If new preparation is needed, select the original's current location.
 
 See the [additional-campaign guide](docs/STAGE_PACKS.md),
 [MeGaMix guide](docs/MEGAMIX_STAGE_PACK.md) and [Sonic CD guide](docs/SONIC_CD.md)

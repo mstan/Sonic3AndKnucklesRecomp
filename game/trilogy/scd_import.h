@@ -9,6 +9,7 @@ typedef struct S3ImportInputs {
 } S3ImportInputs;
 /* Cheap identities only; full validation runs on the shared preparation worker. */
 unsigned long long s3_import_source_revision(const char *path);
+/* Stable recipe/schema revision, independent of helper presence or location. */
 unsigned long long s3_import_tool_revision(void);
 int s3_sound_donor_import(const char *source,const char *expected,const char *settings,char content[1024],
                          char *error,size_t capacity,

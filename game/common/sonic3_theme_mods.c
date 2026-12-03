@@ -74,7 +74,7 @@ static int package_get(void *c,int i,RecompLauncherCModPackage *o)
     if(i<0||!o)return 0;memset(o,0,sizeof *o);
     COPY(o->id,package);COPY(o->name,"Music Customization");COPY(o->version,"0.2.0");
     COPY(o->author,"Sonic3AndKnucklesRecomp contributors");
-    COPY(o->description,"Choose individual tracks in Shared Themes and this game's campaign section. Matching ROMs are imported once and shared across all choices and games. All tracks default to Stock. With Clone Driver enabled, press A+C at the title or level-select screen for the music player.");
+    COPY(o->description,"Choose individual tracks in Shared Themes and this game's campaign section. Select your original cartridge or disc to prepare its music for matching choices and games. All tracks default to Stock. With Clone Driver enabled, press A+C at the title or level-select screen for the music player.");
     o->enabled=s3_themes_enabled();return 1;
 }
 static int features(void *c){(void)c;return group_count()+(base&&base->feature_count?base->feature_count(base->ctx):0);}
@@ -84,11 +84,11 @@ static int feature_get(void *c,int i,RecompLauncherCModFeature *o)
     int g=group_at(i);if(g<0||!o)return 0;memset(o,0,sizeof *o);
     COPY(o->id,group_key(g));COPY(o->package_id,package);COPY(o->package_name,"Music Customization");COPY(o->package_version,"0.2.0");
     COPY(o->name,group_name(g));COPY(o->group,"Sound");COPY(o->author,"Sonic3AndKnucklesRecomp contributors");
-    COPY(o->description,"Choose each track independently. Stock leaves it unchanged. Required ROMs are shared automatically. Selecting a ready replacement or importing its ROM enables this section and Clone Driver. Disable to restore normal tracks without losing choices. Restart to apply. With Clone Driver enabled, press A+C at the title or level select for the music player. Local original campaigns only.");
+    COPY(o->description,"Choose each track independently. Stock leaves it unchanged. Required ROMs are shared automatically. Selecting a ready replacement or its original image enables this section and Clone Driver. Missing music uses Stock while keeping your choices. Disable to restore normal tracks without losing choices. Restart to apply. With Clone Driver enabled, press A+C at the title or level select for the music player. Local original campaigns only.");
     o->enabled=s3_music_group_enabled((unsigned)g);
     while(track_at(g,o->option_count)>=0)++o->option_count;
     int ready=1;for(unsigned t=0;t<S3_MUSIC_COUNT;t++)if(s3_music_group(t)==(unsigned)g&&s3_music_available(t)&&s3_themes[t].enabled&&!s3_theme_ready(t))ready=0;
-    COPY(o->status,!ready?"Provide the matching ROMs below to enable this section":o->enabled?"Enabled; changes apply after restart":selected(g)?"Ready; enable to use the selected replacements":"All tracks use Stock");
+    COPY(o->status,!ready?"Some selected music is unavailable; those tracks use Stock":o->enabled?"Enabled; changes apply after restart":selected(g)?"Ready; enable to use the selected replacements":"All tracks use Stock");
     COPY(o->source_name,"Donor ROM details and prototype sources");COPY(o->source_url,"https://github.com/mstan/Sonic3AndKnucklesRecomp/blob/main/docs/EVENT_MUSIC.md");
     return 1;
 }
@@ -133,23 +133,23 @@ static int resource_get(void *c,const char *p,const char *f,int i,RecompLauncher
     int t,d=requirement(group_id(f),i,&t);if(d<0||!o)return 0;memset(o,0,sizeof *o);
     if(d==S3_DONOR_CUSTOM){
         snprintf(o->id,sizeof o->id,"custom-%s",s3_theme_ids[t]);snprintf(o->label,sizeof o->label,"%s: custom music",s3_theme_names[t]);
-        COPY(o->description,t==S3_THEME_LIFE?"Import a finite S3 SMPS jingle that restores the previous music.":"Import S3 Z80 SMPS data, Genesis VGM/VGZ or a PCM WAV recording. Your selection is saved for this game.");
+        COPY(o->description,t==S3_THEME_LIFE?"Choose a finite S3 SMPS jingle that restores the previous music.":"Choose S3 Z80 SMPS data, Genesis VGM/VGZ or a PCM WAV recording. Your selection is saved for this game.");
         COPY(o->file_patterns,t==S3_THEME_LIFE?"*.bin,*.asm,*.ini":"*.bin,*.asm,*.vgm,*.vgz,*.wav,*.ini");COPY(o->file_description,"Custom music");COPY(o->path,s3_custom_path((unsigned)t));
         o->required=1;o->verified=s3_custom_ready((unsigned)t);o->import_on_select=1;
         COPY(o->status,o->verified?s3_custom_name((unsigned)t):"Choose a custom music file");return 1;
     }
     COPY(o->id,s3_donor_ids[d]);snprintf(o->label,sizeof o->label,"%s %s",s3_donor_names[d],d>=S3_DONOR_CD_US?"disc":"ROM");
     const S3ThemeChoice *choice=s3_theme_choice((unsigned)t,(unsigned)s3_themes[t].choice);
-    COPY(o->description,!strcmp(choice->id,"s1-s2")?"Sonic 1 (JUE rev 0) or Sonic 2 (World rev 1). ZIP or raw ROM; one import covers every compatible choice.":"Provide this unmodified cartridge as a ZIP or raw ROM. Import once; every matching track and game shares it.");
+    COPY(o->description,!strcmp(choice->id,"s1-s2")?"Choose your original Sonic 1 (JUE rev 0) or Sonic 2 (World rev 1) cartridge as a ZIP or raw ROM. Its music is shared by every compatible choice.":"Choose your original cartridge as a ZIP or raw ROM. Its music is shared by every matching track and game.");
     COPY(o->file_patterns,d>=S3_DONOR_CD_US?"*.cue,*.bin,*.sgcd,*.zip":"*.zip,*.bin,*.md,*.gen,*.68k,*");
     COPY(o->file_description,d>=S3_DONOR_CD_US?"Sonic CD disc or ZIP":"Genesis ROM or ZIP");
-    if(d>=S3_DONOR_CD_US)COPY(o->description,"Choose your US disc as a CUE/BIN set, SGCD or ZIP with audio tracks. The selected disc supplies every compatible event and boss theme. Needed music is prepared automatically.");
+    if(d>=S3_DONOR_CD_US)COPY(o->description,"Choose your original US disc as a CUE/BIN set, SGCD or ZIP with audio tracks. Selecting the disc prepares its compatible event and boss music. Unavailable tracks use Stock and keep your choices.");
     COPY(o->path,s3_donor_verified((unsigned)d)?s3_donor_path((unsigned)d):"");
     o->required=1;o->verified=s3_donor_verified((unsigned)d);o->import_on_select=1;
     for(unsigned track=0;track<S3_MUSIC_COUNT;track++)
         if(s3_music_group(track)==(unsigned)group_id(f)&&s3_music_available(track)&&s3_themes[track].enabled&&s3_theme_donor(track)==d&&!s3_theme_ready(track))o->verified=0;
     COPY(o->status,o->verified?"Verified; shared with all matching tracks":
-         d>=S3_DONOR_CD_US&&s3_donor_verified((unsigned)d)?"The selected music will be prepared automatically":"No matching donor provided");return 1;
+         d>=S3_DONOR_CD_US&&s3_donor_verified((unsigned)d)?"Select your original Sonic CD disc to make these music choices available":"Select the original image for this music");return 1;
 }
 static int resource_import(void *c,const char *p,const char *f,const char *r,const char *path,const char *image,
                            void (*progress)(void *,float,const char *),void *user,char *error,size_t capacity)

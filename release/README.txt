@@ -24,16 +24,17 @@ FEATURE GUIDES
 --------------
 The launcher Mods page contains optional features. Fresh installs enable
 Widescreen with Adaptive Fit to screen and preserve later saved choices.
-See docs/SOUND_DRIVER_MODS.md and docs/EVENT_MUSIC.md for sound options.
+The Mods page shows the sound options this program supports.
 Sonic 3 & Knuckles packages also include STAGE_PACKS.md,
-MEGAMIX_STAGE_PACK.md, SHADOW_CHARACTER.md, SONIC_CD.md and
-SONIC_CD_VALIDATION.md in docs/ for campaign and character imports.
-Use the launcher's image pickers; required retail donor data is not included.
+MEGAMIX_STAGE_PACK.md, SHADOW_CHARACTER.md and SONIC_CD.md in docs/.
+Choose the original cartridges or disc in the launcher; the game prepares
+the additional campaigns and characters automatically and shows progress.
+Required retail donor data is not included.
 
 REPLAYABLE FEEDBACK
 -------------------
 Enabled by default in Mods > Diagnostics. Reports stay local; nothing uploads
-automatically. See docs/PLAYER_FEEDBACK.md and tools/replay_diagnostic.py.
+automatically. See docs/PLAYER_FEEDBACK.md for recording and sharing a report.
 
 LICENSE AND SOURCE
 ------------------

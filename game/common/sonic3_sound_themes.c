@@ -191,7 +191,7 @@ int s3_theme_enable(unsigned t,int on)
     *error=0;if(t>=S3_MUSIC_COUNT)return 0;
     int d=s3_theme_donor(t);
     if(on && d>=0){size_t n;free(s3_donor_read((unsigned)d,&n));}
-    if(on && !s3_theme_ready(t)){snprintf(error,sizeof error,"Provide the selected theme's ROM first.");return 0;}
+    if(on && !s3_theme_ready(t)){snprintf(error,sizeof error,"Select the original image or music file for this theme first.");return 0;}
     if(on && !s3_sound_select(1)){snprintf(error,sizeof error,"%s",s3_sound_error());return 0;}
     s3_themes[t].enabled=on!=0;if(on){group_on[rows[t].group]=1;if(t==S3_MUSIC_DATA)data_group_on=1;}return 1;
 }
@@ -310,13 +310,35 @@ int s3_themes_save(void)
 int s3_themes_validate(void)
 {
     *error=0;
-    int groups[S3_MUSIC_GROUPS],data=data_group_on;memcpy(groups,group_on,sizeof groups);
-    for(unsigned t=0;t<S3_MUSIC_COUNT;t++)if(s3_music_active(t)){
-        int ok=s3_theme_enable(t,1);
-        memcpy(group_on,groups,sizeof groups);data_group_on=data;
-        if(!ok)return 0;
+    if(!s3_sound_available())return 1;
+    /* Verify before asking which replacements are active. A missing or older
+     * optional library uses Stock, without changing the saved track/group
+     * choices or preventing the base game from starting. */
+    int seen[S3_DONOR_COUNT]={0};
+    for(unsigned t=0;t<S3_MUSIC_COUNT;t++)if(s3_music_available(t)&&s3_themes[t].enabled){
+        if(s3_music_custom(t)){
+            CustomMusic next={0};
+            if(custom_read(custom_music[t].manifest,&next))custom_music[t]=next;
+            else custom_music[t].ready=0;
+        }else{
+            const S3ThemeChoice *choice=s3_theme_choice(t,(unsigned)s3_themes[t].choice);
+            int d=choice->donor;
+            if(!strcmp(choice->id,"s1-s2")){
+                for(unsigned source=S3_DONOR_S1;source<=S3_DONOR_S2;source++)if(!seen[source]++){
+                    size_t size;free(s3_donor_read(source,&size));
+                }
+            }else if(d>=0&&d<S3_DONOR_COUNT&&!host_has(d)&&!seen[d]++){
+                size_t size;free(s3_donor_read((unsigned)d,&size));
+            }
+        }
     }
-    return 1;
+    /* Enabling is an explicit picker/selection operation. Commit only uses
+     * replacements still ready after validation; it must not try to enable a
+     * stale selection and reject Play for absent optional music. */
+    if(s3_themes_enabled()&&!s3_sound_select(1)){
+        snprintf(error,sizeof error,"%s",s3_sound_error());return 0;
+    }
+    *error=0;return 1;
 }
 int s3_theme_import(unsigned t,const char *path,void (*progress)(void *,float,const char *),void *user)
 {

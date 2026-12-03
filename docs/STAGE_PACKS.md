@@ -15,7 +15,8 @@ Each additional campaign needs only its own image and the main cartridge.
 
 Preparation runs automatically and shows progress before Play. When an update
 needs new data, the game prepares it from your remembered original images.
-If an original is no longer available, select its new location in Mods.
+Valid prepared stages remain playable if an original is unavailable. If new
+preparation is needed, select the original's current location in Mods.
 Your original files, campaign choices and saved progress are preserved.
 
 | Addition | Original input |
@@ -32,7 +33,7 @@ Mighty and Shadow can be enabled independently of the MeGaMix stages and of
 one another. See [MeGaMix and Mighty](MEGAMIX_STAGE_PACK.md) and
 [Shadow's controls](SHADOW_CHARACTER.md).
 
-The imported stages use Sonic 3 & Knuckles movement, characters and abilities.
+The additional stages use Sonic 3 & Knuckles movement, characters and abilities.
 Sonic CD retains its time travel and UFO special stages; the other campaigns
 use Blue Spheres. The original games' achievements, replacement launcher and
 unrelated extra abilities are not part of these additions.
@@ -51,3 +52,6 @@ ordinary local play or progress in the original Sonic 3 & Knuckles campaign.
 These additions adapt Sonic Anthology by
 [sonsegajp](https://github.com/sonsegajp/SonicAnthology) and Sonic MeGaMix by
 [Team MeGaMix](https://www.headcannon.com/TeamMegamix/).
+Expansion-ROM and palette support originates in
+[sonsegajp/segagenesisrecomp](https://github.com/sonsegajp/segagenesisrecomp)
+at `014e63ff4c890abe031f13f33d9fa69cb360cd3c`, under PolyForm Noncommercial 1.0.0.

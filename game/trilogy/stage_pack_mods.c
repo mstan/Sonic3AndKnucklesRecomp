@@ -26,7 +26,7 @@ static int s_cd_data_only;
 static char s_rom_source[3][1024];
 static unsigned long long s_source_tickets[4],s_revision=1,s_prepared_revision;
 static char s_prepared_image[1024];
-static int s_prepared,s_session_ready[4];
+static int s_prepared,s_selection_dirty;
 static const char *keys[]={"sonic1","sonic2","megamix","sonic_cd"};
 static void read_path(char dst[1024],const char *src)
 {
@@ -59,7 +59,7 @@ void s3_stage_pack_load(const char *settings)
     s3_cd_audio_path[0]=s_cd_disc_path[0]=0;s_music_checked=0;s3_cd_ufo_practice=0;s_cd_data_only=0;
     memset(s_rom_source,0,sizeof s_rom_source);
     memset(&s_cd_inputs,0,sizeof s_cd_inputs);
-    memset(s_source_tickets,0,sizeof s_source_tickets);memset(s_session_ready,0,sizeof s_session_ready);s_prepared=0;s_prepared_image[0]=0;++s_revision;
+    memset(s_source_tickets,0,sizeof s_source_tickets);s_prepared=s_selection_dirty=0;s_prepared_image[0]=0;++s_revision;
     memset(s3_pack_paths,0,sizeof s3_pack_paths);s3_stage_pack_path[0]=0;
     snprintf(s_settings,sizeof s_settings,"%s",settings?settings:"settings.ini");
     char *a=strrchr(s_settings,'/'),*b=strrchr(s_settings,'\\');
@@ -159,11 +159,14 @@ static const char *descs[]={
     "Add Shadow and Shadow & Tails to Data Select, independently of Megamix stages and Mighty. Choose your Megamix v3 cartridge or ROM ZIP to prepare the shared resources."};
 static const RecompLauncherCModProvider *base;
 static int requested(int i) { return i==4?s3_pack_mighty_requested:i==5?s3_pack_shadow_requested:s3_pack_requested[i]; }
-static int available(int i) { return s3_pack_available[i<4?i:2]; }
 static int index_of(const char *p) { if(p)for(int i=0;i<MOD_COUNT;i++)if(!strcmp(p,ids[i]))return i;return -1; }
 static int own(const char *p,const char *f) { return index_of(p)>=0 && f && !strcmp(f,"campaign"); }
 static int packages(void *c) { (void)c;return MOD_COUNT+(base&&base->package_count?base->package_count(base->ctx):0); }
 static int features(void *c) { (void)c;return MOD_COUNT+(base&&base->feature_count?base->feature_count(base->ctx):0); }
+static int campaign_ready(int bank);
+static const char *campaign_status(int bank);
+static int inputs_available(const S3ImportInputs *inputs);
+static unsigned long long inputs_revision(const S3ImportInputs *inputs);
 static int package_get(void *c,int i,RecompLauncherCModPackage *o)
 {
     (void)c;if(i>=MOD_COUNT)return base&&base->package_get&&base->package_get(base->ctx,i-MOD_COUNT,o);
@@ -172,8 +175,7 @@ static int package_get(void *c,int i,RecompLauncherCModPackage *o)
     COPY(o->author,(i==2 || i>=4)?"Team Megamix; Sonic3AndKnucklesRecomp contributors":"sonsegajp; Sonic3AndKnucklesRecomp contributors");
     COPY(o->description,descs[i]);COPY(o->license,"PolyForm Noncommercial 1.0.0");
     int bank=i<4?i:2;
-    COPY(o->status,!requested(i)?"Disabled":available(i)?"Ready":
-         *(bank==3?s_cd_disc_path:s_rom_source[bank])?"Will prepare automatically before Play":"Choose your original cartridge or disc");
+    COPY(o->status,!requested(i)?"Disabled":campaign_status(bank));
     o->enabled=requested(i);return 1;
 }
 static int feature_get(void *c,int i,RecompLauncherCModFeature *o)
@@ -193,7 +195,7 @@ static int set_enabled(void *c,const char *p,int on)
     if(i==4)s3_pack_mighty_requested=on!=0;
     else if(i==5)s3_pack_shadow_requested=on!=0;
     else s3_pack_requested[i]=on!=0;
-    ++s_revision;s3_pack_refresh();return 1;
+    s_selection_dirty=1;++s_revision;s3_pack_refresh();return 1;
 }
 static int feature_enable(void *c,const char *p,const char *f,int on)
 { if(index_of(p)>=0)return own(p,f)&&set_enabled(c,p,on);
@@ -209,6 +211,23 @@ static void check_music(void)
     if(s_music_checked)return;
     ScdResource music={0};s_music_verified=scd_resource_open(&music,s3_cd_audio_path,1,s_music_status,sizeof s_music_status);
     scd_resource_close(&music);s_music_checked=1;
+}
+static int campaign_ready(int bank)
+{
+    if(!s_checked[bank]) {
+        s_verified[bank]=s3_pack_validate(s3_pack_paths[bank],bank+1,s_status[bank],sizeof s_status[bank]);s_checked[bank]=1;
+    }
+    if(!s_verified[bank] || (bank==2 && !s_rom_verified))return 0;
+    if(bank==3 && !s_cd_data_only){check_music();if(!s_music_verified)return 0;}
+    return 1;
+}
+static const char *campaign_status(int bank)
+{
+    if(campaign_ready(bank))return "Ready";
+    const char *source=bank==3?s_cd_disc_path:s_rom_source[bank];
+    int available=s3_import_source_revision(source)!=0 &&
+        (bank!=3 || inputs_available(&s_cd_inputs));
+    return available?"Will prepare automatically before Play":"Choose your original cartridge or disc";
 }
 static int resource_get(void *c,const char *p,const char *f,int n,RecompLauncherCModResource *o)
 {
@@ -229,7 +248,7 @@ static int resource_get(void *c,const char *p,const char *f,int n,RecompLauncher
     }
     COPY(o->id,bank==3?"cd-disc":"source-rom");
     COPY(o->path,bank==3?s_cd_disc_path:s_rom_source[bank]);o->import_on_select=1;
-    o->verified=s_verified[bank] && (bank!=2 || s_rom_verified);
+    o->verified=campaign_ready(bank);
     if(bank==3) {
         COPY(o->label,"Sonic CD (US) disc");COPY(o->file_description,"Sonic CD disc or ZIP");
         COPY(o->file_patterns,"*.cue,*.sgcd,*.iso,*.bin,*.img,*.zip");
@@ -239,11 +258,10 @@ static int resource_get(void *c,const char *p,const char *f,int n,RecompLauncher
         COPY(o->file_description,"Original cartridge or ROM ZIP");COPY(o->file_patterns,"*.bin,*.md,*.gen,*.68k,*.68K,*.zip");
         COPY(o->description,bank==2?"Choose your MeGaMix v3 cartridge or ROM ZIP. Stages, Mighty and Shadow are prepared together, with their independent switches preserved.":"Choose your original cartridge or ROM ZIP. Its stages are prepared automatically; other game cartridges are optional.");
     }
-    COPY(o->status,o->verified?"Ready":*o->path?"Will prepare automatically before Play":"Choose your original cartridge or disc");
+    COPY(o->status,campaign_status(bank));
     if(bank==3 && o->verified) {
         check_music();
         if(s_cd_data_only)COPY(o->status,s_music_verified?"Ready; existing disc music retained":"Ready; data-only image has Past music and voices");
-        else if(!s_music_verified){o->verified=0;COPY(o->status,"Will prepare music automatically before Play");}
     }
     return 1;
 }
@@ -259,7 +277,7 @@ static int resource_set(void *c,const char *p,const char *f,const char *r,const 
         if(genesis_replay_playing() && *path)return 1;
         if(*path){COPY(s_error,"Select your original game image to prepare it automatically.");return 0;}
         if(bank==3)s_cd_disc_path[0]=0;else s_rom_source[bank][0]=0;
-        ++s_revision;return 1;
+        s_selection_dirty=1;++s_revision;return 1;
     }
     if(!strcmp(r,"stage-bank")) {
         if(*path&&!s3_pack_validate(path,bank+1,s_error,sizeof s_error))return 0;
@@ -276,7 +294,7 @@ static int resource_set(void *c,const char *p,const char *f,const char *r,const 
         COPY(s3_megamix_rom_path,path);
     } else return 0;
     /* Managed replay restoration never discards a remembered original. */
-    ++s_revision;s3_pack_refresh();return 1;
+    s_selection_dirty=1;++s_revision;s3_pack_refresh();return 1;
 }
 static int option_get(void *c,const char *p,const char *f,int i,RecompLauncherCModOption *o)
 {
@@ -299,7 +317,7 @@ static int set_option(void *c,const char *p,const char *f,const char *o,const ch
 {
     (void)c;if(index_of(p)<0){int ok=base&&base->feature_set_option&&base->feature_set_option(base->ctx,p,f,o,v);if(ok)++s_revision;return ok;}
     if(index_of(p)!=3 || !own(p,f) || !o || strcmp(o,"ufo-practice") || !v || v[0]<'0' || v[0]>'8' || v[1])return 0;
-    s3_cd_ufo_practice=v[0]-'0';++s_revision;return 1;
+    s3_cd_ufo_practice=v[0]-'0';s_selection_dirty=1;++s_revision;return 1;
 }
 typedef struct CampaignSelection {
     char paths[4][1024],sources[3][1024],disc[1024],megamix[1024],music[1024];
@@ -322,8 +340,30 @@ static void read_selection(CampaignSelection *next)
     COPY(next->disc,s_cd_disc_path);COPY(next->megamix,s3_megamix_rom_path);
     COPY(next->music,s3_cd_audio_path);next->data_only=s_cd_data_only;
 }
+static int selection_unchanged(const CampaignSelection *next)
+{
+    if(memcmp(next->paths,s3_pack_paths,sizeof next->paths) ||
+       memcmp(next->sources,s_rom_source,sizeof next->sources) ||
+       memcmp(next->tickets,s_source_tickets,sizeof next->tickets) ||
+       strcmp(next->disc,s_cd_disc_path) || strcmp(next->megamix,s3_megamix_rom_path) ||
+       strcmp(next->music,s3_cd_audio_path) || next->data_only!=s_cd_data_only ||
+       next->inputs.count!=s_cd_inputs.count || next->inputs.count>S3_IMPORT_INPUT_LIMIT)return 0;
+    for(unsigned i=0;i<next->inputs.count;i++)
+        if(next->inputs.revisions[i]!=s_cd_inputs.revisions[i] ||
+           strcmp(next->inputs.paths[i],s_cd_inputs.paths[i]))return 0;
+    return 1;
+}
 static unsigned long long mix_revision(unsigned long long hash,unsigned long long value)
 {return (hash^value)*1099511628211ull;}
+static int inputs_available(const S3ImportInputs *inputs)
+{
+    if(!inputs || inputs->count>S3_IMPORT_INPUT_LIMIT)return 0;
+    /* Existence is separate from freshness: changed files can be prepared
+     * again; only unavailable originals permit reusing already-valid data. */
+    for(unsigned i=0;i<inputs->count;i++)
+        if(!s3_import_source_revision(inputs->paths[i]))return 0;
+    return 1;
+}
 static unsigned long long inputs_revision(const S3ImportInputs *inputs)
 {
     if(!inputs || !inputs->count || inputs->count>S3_IMPORT_INPUT_LIMIT)return 0;
@@ -347,6 +387,7 @@ static unsigned long long preparation_revision(void *c)
     (void)c;unsigned long long hash=mix_revision(1469598103934665603ull,s_revision);
     for(int i=0;i<3;i++)hash=mix_revision(hash,s3_import_source_revision(s_rom_source[i]));
     hash=mix_revision(hash,s3_import_source_revision(s_cd_disc_path));
+    hash=mix_revision(hash,inputs_revision(&s_cd_inputs));
     hash=mix_revision(hash,s3_import_tool_revision());
     if(base && base->preparation_revision)hash=mix_revision(hash,base->preparation_revision(base->ctx));
     return hash;
@@ -418,7 +459,7 @@ static int save_selection(const CampaignSelection *next)
 #else
     if(ok)ok=rename(tmp,s_settings)==0;
 #endif
-    if(ok)return 1;
+    if(ok){s_selection_dirty=0;return 1;}
 fail:COPY(s_error,"Unable to save the selected games. Your previous selection is unchanged.");return 0;
 }
 static void publish_selection(const CampaignSelection *next)
@@ -454,8 +495,14 @@ static int commit_with_progress(void *c,const char *image,int (*report)(void *,f
         }
         /* Current replay outputs already carry verified source identity. They
          * never ask for another computer's original filename. */
-        int fresh=genesis_replay_playing() || (ticket && next.tickets[i]==ticket &&
-            (tool || s_session_ready[i]));
+        /* Current validated data remains usable without the original image,
+         * including older settings that never remembered its filename. Ask
+         * for it only when data really needs to be prepared. A remembered
+         * CUE's missing referenced tracks count as an unavailable original. */
+        int source_available=s3_import_source_revision(source)!=0 &&
+            (i!=3 || inputs_available(&next.inputs));
+        int fresh=genesis_replay_playing() || !source_available ||
+            (ticket && next.tickets[i]==ticket);
         if(!valid || !fresh) {
             progress.start=count?(float)done/count:0;progress.scale=count?1.0f/count:1;
             if(!prepare_one(&next,i,source,image,&progress,s_error,sizeof s_error)) {
@@ -467,6 +514,7 @@ static int commit_with_progress(void *c,const char *image,int (*report)(void *,f
         done++;
         if(!report_preparation(&progress,count?(float)done/count:1,"Preparing your selected games..."))goto cancelled;
     }
+    unsigned long long cd_ticket=source_ticket(4,next.disc,image,tool,&next.inputs);
     if(revision!=preparation_revision(NULL) || host!=s3_import_source_revision(image)){COPY(s_error,"The selected game image changed during preparation. Choose Play to try again.");return 0;}
     /* Always call the full outer base commit. An inherited progress pointer
      * could otherwise skip its theme/sound/graphics validation and settings. */
@@ -481,12 +529,11 @@ static int commit_with_progress(void *c,const char *image,int (*report)(void *,f
     if(!report_preparation(&progress,1,"Ready"))goto cancelled;
     if(revision!=preparation_revision(NULL) || host!=s3_import_source_revision(image) ||
        (!genesis_replay_playing() && s3_pack_requested[3] &&
-        (!next.tickets[3] || next.tickets[3]!=source_ticket(4,next.disc,image,s3_import_tool_revision(),&next.inputs)))) {
+        cd_ticket!=source_ticket(4,next.disc,image,s3_import_tool_revision(),&next.inputs))) {
         COPY(s_error,"The selected game image changed during preparation. Your previous selection is unchanged.");return 0;
     }
-    if(!save_selection(&next))return 0;
+    if((s_selection_dirty || !selection_unchanged(&next)) && !save_selection(&next))return 0;
     publish_selection(&next);
-    for(int i=0;i<4;i++)if(s3_pack_requested[i] || (i==2 && (s3_pack_mighty_requested || s3_pack_shadow_requested)))s_session_ready[i]=1;
     s_prepared=1;s_prepared_revision=revision;
     COPY(s_prepared_image,image);s_prepared_outputs=selected_outputs();return 1;
 cancelled:COPY(s_error,"Preparation canceled. Your previous selection is unchanged.");return 0;
@@ -499,7 +546,8 @@ static int try_commit(void *c,const char *image)
     if(!s_prepared || !image || strcmp(s_prepared_image,image) ||
        s_prepared_revision!=preparation_revision(NULL) || s_prepared_outputs!=selected_outputs())return 0;
     /* A complete base ticket is required before the combined provider can
-     * claim readiness. Legacy title wrappers are revalidated on the worker. */
+     * claim readiness. The audited offline chain is safe on the shared
+     * exclusive worker, but its file validations must never be skipped. */
     if(base && base->commit) {
         if(!base->commit_worker_safe || !base->try_commit || !base->preparation_revision)return 0;
         return base->try_commit(base->ctx,image);
@@ -541,7 +589,7 @@ static int resource_import(void *c,const char *p,const char *f,const char *r,
     next.tickets[bank]=source_ticket((unsigned)bank+1,path,image,s3_import_tool_revision(),bank==3?&next.inputs:NULL);
     if(!next.tickets[bank]){if(error&&capacity)snprintf(error,capacity,"The selected disc files changed during preparation. Your previous selection is unchanged.");return 0;}
     if(!save_selection(&next)){if(error&&capacity)snprintf(error,capacity,"%s",s_error);return 0;}
-    publish_selection(&next);s_session_ready[bank]=1;++s_revision;return 1;
+    publish_selection(&next);++s_revision;return 1;
 }
 const RecompLauncherCModProvider *s3_stage_pack_mods(const RecompLauncherCModProvider *common)
 {
@@ -553,6 +601,9 @@ const RecompLauncherCModProvider *s3_stage_pack_mods(const RecompLauncherCModPro
     p.feature_resource_import=resource_import;
     p.commit=commit;p.commit_netplay=commit_netplay;p.last_error=last_error;
     p.try_commit=try_commit;p.preparation_revision=preparation_revision;
+    /* The shared worker excludes provider access and gameplay. Every commit
+     * in this title's offline chain performs config/file work only; no SDL,
+     * GL or window operation is delegated through this explicit opt-in. */
     p.commit_with_progress=commit_with_progress;p.commit_worker_safe=1;return &p;
 }
 #else

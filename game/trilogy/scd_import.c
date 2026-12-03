@@ -101,20 +101,12 @@ unsigned long long s3_import_source_revision(const char *path)
 }
 unsigned long long s3_import_tool_revision(void)
 {
-    char directory[1024],builder[1200];
-    const char *override=getenv("SONIC3K_IMPORT_HELPER");
-    if(override && *override)return s3_import_source_revision(override);
-    if(!genesis_executable_directory(directory,sizeof directory) ||
-       !join(builder,sizeof builder,directory,
-#ifdef _WIN32
-             "S3KCampaignBuilder.exe"
-#else
-             "S3KCampaignBuilder"
-#endif
-       ))return 0;
-    /* The shipped helper contains every recipe. Unbundled source scripts
-     * have no durable ticket: revalidate them once per launcher invocation. */
-    return s3_import_source_revision(builder);
+    /* Recipe/schema identity, not an installation or process identity.
+     * Bump when a preparation recipe changes the required derived content.
+     * AppImage mounts, Android's bundled Python and desktop source/frozen
+     * helpers all implement this same contract. Output validators remain the
+     * authority for damaged or obsolete prepared data. */
+    return 0x53334B0000000005ull;
 }
 
 static void output_line(char *line,char detail[256],

@@ -295,7 +295,7 @@ int scd_pack_open(ScdPack *out,const char *path,char *error,unsigned capacity)
     p.scenes=scd_resource_item(&p.resource,"SCENES",&p.scenes_size);
     if(!p.levels || !p.scenes || !levels(&p) || !scenes(&p)) {
         scd_resource_close(&p.resource);
-        if(error && capacity)snprintf(error,capacity,"Invalid Sonic CD level/scene graph; rebuild the content pack");
+        if(error && capacity)snprintf(error,capacity,"Unable to prepare Sonic CD stages. Choose your original disc image again.");
         return 0;
     }
     *out=p;return 1;
