@@ -147,6 +147,15 @@ void s3_sound_post_reset(void)
 #else
         0x200000;
 #endif
+    S3SoundSource frequencies;
+    if(!s3_sound_read_source(g_rom,rom_size,&frequencies,error,sizeof error)){
+        fprintf(stderr,"[sound-driver] %s\n",error);free(bank);exit(1);
+    }
+    unsigned frequency_base=frequencies.standalone_sonic3?0xA88u:0xAA5u;
+    if(!s3_clone_program_bind_runtime(bank,sizeof s3_clone_program,frequencies.z80+frequency_base,
+                                     sizeof frequencies.z80-frequency_base)){
+        fprintf(stderr,"[sound-driver] Unable to prepare ROM sound frequency tables\n");free(bank);exit(1);
+    }
     if(!s3_sound_build_sequences(g_rom,rom_size,&seq,bank,0x400000,&stats,error,sizeof error) ||
        !s3_sound_build_pcm(g_rom,rom_size,&pcm,bank,0x400000,&stats.bytes,error,sizeof error)){
         fprintf(stderr,"[sound-driver] %s\n",error);free(bank);exit(1);
