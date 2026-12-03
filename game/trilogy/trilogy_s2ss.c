@@ -83,7 +83,7 @@ static uint32_t item(int i, uint32_t *len)
 {
     uint32_t b = tri_imported_blob(TRI_BLOB_S2_SS);
     if (!b) {
-        fputs("[trilogy] Re-import Sonic 2 content for its special-stage data\n", stderr);
+        fputs("[trilogy] Sonic 2 special-stage data is unavailable\n", stderr);
         exit(1);
     }
     if (len) *len = tri_rd32(b + (uint32_t)i * 8u + 4u);

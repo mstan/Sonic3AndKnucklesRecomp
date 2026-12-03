@@ -1,5 +1,6 @@
 """Prepare one campaign from its owner's media; publish only verified output."""
 import argparse
+import errno
 import hashlib
 import json
 import os
@@ -56,6 +57,8 @@ def validate_pack(path,content):
     if found!=(20 if content==2 else 19):raise ValueError('Campaign is incomplete')
 
 def verify_bundle(bundle,manifest):
+    if not isinstance(manifest,dict) or not isinstance(manifest.get('files'),dict):
+        raise ValueError('Invalid campaign cache manifest')
     kind=manifest['campaign'];name=kind+'-stages.pak'
     expected_names={name,'megamix.bin'} if kind=='megamix' else {name}
     if set(manifest['files'])!=expected_names:raise ValueError('Incomplete campaign cache manifest')
@@ -66,6 +69,49 @@ def verify_bundle(bundle,manifest):
     if kind=='megamix':read_rom(bundle/'megamix.bin','megamix')
     if json.loads((bundle/'manifest.json').read_text())!=manifest:raise ValueError('Campaign cache manifest mismatch')
 
+def prepared_candidates(bundle):
+    """Internal generations only; an invalid older selection is never moved."""
+    yield bundle
+    for generation in sorted(bundle.parent.glob(bundle.name+'.repair-*')):
+        yield generation/'ready'
+
+def publish_verified(stage,bundle,manifest,verify):
+    """Publish an already validated candidate without replacing old data."""
+    for candidate in prepared_candidates(bundle):
+        try:
+            if not candidate.is_dir():continue
+            verify(candidate,manifest)
+        except (OSError,ValueError,KeyError,TypeError):continue
+        return candidate
+    try:present=bundle.exists()
+    except OSError:present=True
+    if not present:
+        try:os.rename(stage,bundle);return bundle
+        except OSError:pass
+    # The unique parent belongs to this attempt. Its ready child is absent,
+    # so publication cannot overwrite an original or a previous selection.
+    repair=Path(tempfile.mkdtemp(prefix=bundle.name+'.repair-',dir=bundle.parent)).resolve()
+    destination=repair/'ready'
+    try:os.rename(stage,destination)
+    except OSError:
+        try:repair.rmdir()
+        except OSError:pass
+        raise
+    return destination
+
+def report_error(error,source=None):
+    """Keep engineering details in the private log, outside the UI protocol."""
+    print(str(error),file=sys.stderr,flush=True)
+    try:missing=source is not None and not Path(source).is_file()
+    except OSError:missing=True
+    if isinstance(error,OSError) and error.errno==errno.ENOSPC:
+        message='There is not enough free space to prepare this game. Your previous selection is unchanged.'
+    elif isinstance(error,PermissionError):
+        message='Unable to access the selected game image or settings folder. Your previous selection is unchanged.'
+    elif missing:message='The selected original game image is unavailable. Choose its current location to continue.'
+    else:message='Unable to prepare the selected game image. Check that it is the supported original cartridge or complete disc image. Your previous selection is unchanged.'
+    print('S3K_CD_ERROR:'+message,flush=True)
+
 def import_campaign(kind,source,s3k,output):
     donor,content=KINDS[kind]
     progress(.02,'Checking your cartridge...')
@@ -74,10 +120,14 @@ def import_campaign(kind,source,s3k,output):
                   s3k_sha256=hashlib.sha256(host).hexdigest(),converter_sha256=converter_fingerprint())
     output=Path(output).resolve();output.mkdir(parents=True,exist_ok=True)
     bundle=output/hashlib.sha256(json.dumps(identity,sort_keys=True).encode()).hexdigest()
-    if bundle.is_dir():
-        manifest=json.loads((bundle/'manifest.json').read_text())
-        if {k:manifest.get(k) for k in identity}!=identity:raise ValueError('Campaign cache identity mismatch')
-        verify_bundle(bundle,manifest);progress(1,'Verified campaign is ready');return bundle
+    for candidate in prepared_candidates(bundle):
+        try:
+            if not candidate.is_dir():continue
+            manifest=json.loads((candidate/'manifest.json').read_text())
+            if not isinstance(manifest,dict) or {k:manifest.get(k) for k in identity}!=identity:continue
+            verify_bundle(candidate,manifest)
+        except (OSError,ValueError,KeyError,TypeError):continue
+        progress(1,'Your campaign is ready');return candidate
     stage=Path(tempfile.mkdtemp(prefix='.pending-',dir=output)).resolve()
     if stage.parent!=output:raise ValueError('Import staging escaped its cache')
     try:
@@ -86,7 +136,7 @@ def import_campaign(kind,source,s3k,output):
         # length matches the original file (as with the Steam region alias).
         host_path=stage/'s3k.bin';host_path.write_bytes(host)
         bank=stage/'converted.bin'
-        progress(.1,'Converting the complete campaign from your cartridge...')
+        progress(.1,'Preparing the complete campaign from your cartridge...')
         if kind=='megamix':
             from build_megamix_pack import main as build
             args=['--megamix',str(source_copy),'--s3k',str(host_path),'--out',str(bank)]
@@ -109,10 +159,7 @@ def import_campaign(kind,source,s3k,output):
         manifest=dict(identity,files=files)
         (stage/'manifest.json').write_text(json.dumps(manifest,sort_keys=True,indent=2)+'\n')
         verify_bundle(stage,manifest)
-        try:os.rename(stage,bundle)
-        except OSError:
-            if not bundle.is_dir():raise
-            verify_bundle(bundle,manifest)
+        bundle=publish_verified(stage,bundle,manifest,verify_bundle)
         progress(1,'Your campaign is ready');return bundle
     finally:
         if stage.exists():
@@ -159,6 +206,6 @@ def main(argv=None, *, validate_on_install=False):
         if a.receipt:write_receipt(a.receipt,bundle,a.campaign)
         return 0
     except (OSError,ValueError,KeyError,zipfile.BadZipFile,RuntimeError)as error:
-        print('S3K_CD_ERROR:'+str(error),flush=True);return 1
+        report_error(error,a.source);return 1
 
 if __name__=='__main__':raise SystemExit(main())

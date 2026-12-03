@@ -65,7 +65,7 @@
 #define TRI_BANK_BASE   0x400000u
 int tri_bank_select(int content);
 int tri_bank_current(void);
-/* Checked access to versioned imported blobs; 0 means reimport is required. */
+/* Checked access to versioned imported blobs; 0 means preparation is required. */
 uint32_t tri_imported_blob(unsigned id);
 int tri_scd_chunk(int plane,int column,int row,uint32_t *definitions,unsigned *id);
 int tri_scd_video_cell(const uint8_t *ram,int x,int y,int background,uint16_t *cell);

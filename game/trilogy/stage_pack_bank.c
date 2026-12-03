@@ -118,7 +118,7 @@ static int character_graph(const uint8_t *data,uint32_t size,uint32_t descriptor
 int s3_pack_validate(const char *path, int content, char *error, unsigned capacity)
 {
     if(content==4)return scd_pack_validate(path,error,capacity);
-    const char *message = "Choose a Sonic 1 & 2 stage bank built with tools/build_stage_pack.py";
+    const char *message = "Additional stages need preparation";
     uint8_t *data = NULL;
     FILE *f = path && *path ? fopen(path,"rb") : NULL;
     if (!f) goto done;
@@ -129,11 +129,11 @@ int s3_pack_validate(const char *path, int content, char *error, unsigned capaci
     data = malloc((size_t)size);
     if (!data || fread(data,1,(size_t)size,f)!=(size_t)size) goto done;
     const uint8_t *footer=data+size-12;
-    message = "Invalid or damaged stage bank; rebuild it from your source ROMs";
+    message = "Additional stage data is invalid or incomplete";
     int megamix=!memcmp(footer,"SPK2",4);
     if(content<0 || content>3)goto done;
     if(!megamix && content==3) {
-        message="Megamix stages and Mighty require an extended bank built with tools/build_megamix_pack.py";
+        message="MeGaMix stages and characters need preparation";
         goto done;
     }
     if (memcmp(data,"TRLG\0\1",6) || (!megamix && memcmp(footer,"SPK1",4)) ||
@@ -142,14 +142,14 @@ int s3_pack_validate(const char *path, int content, char *error, unsigned capaci
      * banks remain accepted for migration, but never imply another toggle. */
     if(!memcmp(data+0x28,"CPK1",4)) {
         if(data[0x2C]!=content || !content) {
-            message="This content pack belongs to a different campaign";goto done;
+            message="Additional stage data does not match the selected cartridge";goto done;
         }
         if(data[0x2D]!=(content==2?3:2) || data[0x2E] || data[0x2F]) {
-            message="Campaign data is outdated; reimport your original cartridge";goto done;
+            message="Additional stage data is outdated";goto done;
         }
     }
     if(!imported_data(data,(uint32_t)size-12,content)) {
-        message="Campaign data is outdated or incomplete; reimport your original cartridge";goto done;
+        message="Additional stage data is outdated or incomplete";goto done;
     }
     /* All 39 acts must be present. This pack is a complete combined campaign. */
     static const uint8_t zones[][2]={{0x20,3},{0x21,4},{0x22,3},{0x23,3},{0x24,3},{0x25,3},
@@ -192,7 +192,7 @@ int s3_pack_validate(const char *path, int content, char *error, unsigned capaci
             if(p>payload-36 || !range(be32(data+p+28),256,payload) ||
                !range(be32(data+p+32),256,payload))goto done;
         } else if(content==3) {
-            message="Upgrade the converted bank with --upgrade-presentation for Megamix visual fixes";
+            message="MeGaMix stage graphics need preparation";
             goto done;
         }
         if(data[p+11]>=4) {
@@ -206,7 +206,7 @@ int s3_pack_validate(const char *path, int content, char *error, unsigned capaci
                 for(unsigned k=8;k<20;k+=4)if(!range(be32(r+k),32,payload))goto done;
             }
         } else if(content==3) {
-            message="Upgrade the converted bank with --upgrade-presentation for corrected Megamix signposts";
+            message="MeGaMix signpost graphics need preparation";
             goto done;
         }
         uint32_t mighty=be32(data+p+12),music=be32(data+p+16),order=be32(data+p+20),cycles=be32(data+p+24);
@@ -216,7 +216,7 @@ int s3_pack_validate(const char *path, int content, char *error, unsigned capaci
         int native_hud=!memcmp(m,"MDY3",4);
         int ui=native_hud || !memcmp(m,"MDY2",4);
         if(content==3 && !native_hud) {
-            message="Upgrade the converted bank with --upgrade-presentation for Mighty's native HUD lettering";
+            message="Mighty's graphics need preparation";
             goto done;
         }
         if((memcmp(m,"MDY1",4) && !ui) || m[32]!=0 || m[33]!=176 || m[34]!=0 || m[35]!=38 ||
@@ -269,7 +269,7 @@ int s3_stage_pack_validate(const char *path,char *error,unsigned capacity)
 int s3_megamix_rom_validate(const char *path,char *error,unsigned capacity)
 {
     shadow_hud_valid=0;
-    const char *message="Select your Sonic Megamix v3 ROM (extract ZIP archives first)";
+    const char *message="Select your original Sonic MeGaMix v3 cartridge or ROM ZIP";
     FILE *f=path && *path?fopen(path,"rb"):NULL;
     int ok=0;
     if(f) {
@@ -284,7 +284,7 @@ int s3_megamix_rom_validate(const char *path,char *error,unsigned capacity)
             }
         }
         fclose(f);
-        message=ok?"Verified Sonic Megamix v3 ROM (shared by all three mods)":"Expected raw Megamix v3: 1,283,224 bytes, CRC32 66ECB4F4";
+        message=ok?"Sonic MeGaMix v3 cartridge verified":"The selected image is not the supported Sonic MeGaMix v3 cartridge";
     }
     if(error && capacity)snprintf(error,capacity,"%s",message);
     return ok;

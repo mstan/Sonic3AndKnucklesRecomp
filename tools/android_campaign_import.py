@@ -15,4 +15,4 @@ def run(arguments):
         return None
     error = next((line.split(":", 1)[1] for line in reversed(log.getvalue().splitlines())
                   if line.startswith("S3K_CD_ERROR:")), None)
-    return error or "The selected media could not be converted."
+    return error or "The selected game image could not be prepared."

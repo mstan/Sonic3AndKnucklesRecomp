@@ -87,7 +87,7 @@ unsigned s3_music_target(unsigned t)
     return (t==S3_MUSIC_CREDITS&&!host_s3)||t==S3_MUSIC_SUPER?0x33:t<S3_MUSIC_COUNT?rows[t].target:0;
 }
 int s3_music_available(unsigned t)
-{return t<S3_MUSIC_COUNT&&((t!=S3_MUSIC_SUPER && t!=S3_MUSIC_MINIBOSS_ALT)||host_s3)&&(!rows[t].group||(rows[t].group==S3_MUSIC_SONIC3?(host_s3||host_combined):!host_s3));}
+{return s3_sound_available()&&t<S3_MUSIC_COUNT&&((t!=S3_MUSIC_SUPER && t!=S3_MUSIC_MINIBOSS_ALT)||host_s3)&&(!rows[t].group||(rows[t].group==S3_MUSIC_SONIC3?(host_s3||host_combined):!host_s3));}
 int s3_music_active(unsigned t)
 {
     return s3_music_available(t) && (t==S3_MUSIC_DATA ? data_group_on : group_on[rows[t].group]) &&

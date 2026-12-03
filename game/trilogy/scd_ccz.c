@@ -93,7 +93,7 @@ static uint32_t pinball_data(void)
 {
     uint32_t data = o_asset_anim(SCDA_CCZ_PINBALL_DATA);
     if (!data) {
-        fputs("[trilogy] Re-import Sonic CD content for Collision Chaos pinball data\n", stderr);
+        fputs("[trilogy] Sonic CD Collision Chaos pinball data is unavailable\n", stderr);
         exit(1);
     }
     return data;

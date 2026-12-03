@@ -66,10 +66,11 @@ static int requirement(int group,int index,int *track)
     }
     return -1;
 }
-static int packages(void *c){(void)c;return 1+(base&&base->package_count?base->package_count(base->ctx):0);}
+static int packages(void *c){(void)c;return (s3_sound_available()?1:0)+(base&&base->package_count?base->package_count(base->ctx):0);}
 static int package_get(void *c,int i,RecompLauncherCModPackage *o)
 {
-    (void)c;if(i>0)return base&&base->package_get&&base->package_get(base->ctx,i-1,o);
+    (void)c;if(!s3_sound_available())return base&&base->package_get&&base->package_get(base->ctx,i,o);
+    if(i>0)return base&&base->package_get&&base->package_get(base->ctx,i-1,o);
     if(i<0||!o)return 0;memset(o,0,sizeof *o);
     COPY(o->id,package);COPY(o->name,"Music Customization");COPY(o->version,"0.2.0");
     COPY(o->author,"Sonic3AndKnucklesRecomp contributors");
@@ -123,6 +124,7 @@ static int set_option(void *c,const char *p,const char *f,const char *opt,const 
 static int resource_count(void *c,const char *p,const char *f)
 {
     (void)c;if(!ours(p))return base&&base->feature_resource_count?base->feature_resource_count(base->ctx,p,f):0;
+    if(!s3_sound_available())return 0;
     int count=0;while(requirement(group_id(f),count,NULL)>=0)++count;return count;
 }
 static int resource_get(void *c,const char *p,const char *f,int i,RecompLauncherCModResource *o)
@@ -141,13 +143,13 @@ static int resource_get(void *c,const char *p,const char *f,int i,RecompLauncher
     COPY(o->description,!strcmp(choice->id,"s1-s2")?"Sonic 1 (JUE rev 0) or Sonic 2 (World rev 1). ZIP or raw ROM; one import covers every compatible choice.":"Provide this unmodified cartridge as a ZIP or raw ROM. Import once; every matching track and game shares it.");
     COPY(o->file_patterns,d>=S3_DONOR_CD_US?"*.cue,*.bin,*.sgcd,*.zip":"*.zip,*.bin,*.md,*.gen,*.68k,*");
     COPY(o->file_description,d>=S3_DONOR_CD_US?"Sonic CD disc or ZIP":"Genesis ROM or ZIP");
-    if(d>=S3_DONOR_CD_US)COPY(o->description,"Choose your US disc as a CUE/BIN set, SGCD or ZIP with audio tracks. One import covers the event and boss themes. Import again to extend an older library.");
+    if(d>=S3_DONOR_CD_US)COPY(o->description,"Choose your US disc as a CUE/BIN set, SGCD or ZIP with audio tracks. The selected disc supplies every compatible event and boss theme. Needed music is prepared automatically.");
     COPY(o->path,s3_donor_verified((unsigned)d)?s3_donor_path((unsigned)d):"");
     o->required=1;o->verified=s3_donor_verified((unsigned)d);o->import_on_select=1;
     for(unsigned track=0;track<S3_MUSIC_COUNT;track++)
         if(s3_music_group(track)==(unsigned)group_id(f)&&s3_music_available(track)&&s3_themes[track].enabled&&s3_theme_donor(track)==d&&!s3_theme_ready(track))o->verified=0;
     COPY(o->status,o->verified?"Verified; shared with all matching tracks":
-         d>=S3_DONOR_CD_US&&s3_donor_verified((unsigned)d)?"Import the disc again to add the selected tracks":"No matching donor provided");return 1;
+         d>=S3_DONOR_CD_US&&s3_donor_verified((unsigned)d)?"The selected music will be prepared automatically":"No matching donor provided");return 1;
 }
 static int resource_import(void *c,const char *p,const char *f,const char *r,const char *path,const char *image,
                            void (*progress)(void *,float,const char *),void *user,char *error,size_t capacity)

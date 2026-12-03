@@ -9,6 +9,7 @@
 #include <stdlib.h>
 #include <string.h>
 #include <stdint.h>
+#include <sys/stat.h>
 #ifdef _WIN32
 #include <windows.h>
 #include <direct.h>
@@ -63,6 +64,59 @@ static int argument(wchar_t *out,size_t cap,size_t *used,const wchar_t *in)
 }
 #endif
 
+/* Cheap file identities for the launcher's preparation ticket. Full media
+ * and output validation still belongs to the existing preparation worker. */
+static unsigned long long revision_bytes(unsigned long long hash,const void *bytes,size_t count)
+{
+    const unsigned char *p=bytes;
+    while(count--){hash^=*p++;hash*=1099511628211ull;}
+    return hash;
+}
+static int input_stat(const char *path,unsigned long long *size,unsigned long long *modified)
+{
+    if(!path || !*path)return 0;
+#ifdef _WIN32
+    wchar_t name[32768];WIN32_FILE_ATTRIBUTE_DATA info;
+    if(!wide(path,name,32768) || !GetFileAttributesExW(name,GetFileExInfoStandard,&info) ||
+       (info.dwFileAttributes&FILE_ATTRIBUTE_DIRECTORY))return 0;
+    *size=((unsigned long long)info.nFileSizeHigh<<32)|info.nFileSizeLow;
+    unsigned long long ticks=((unsigned long long)info.ftLastWriteTime.dwHighDateTime<<32)|info.ftLastWriteTime.dwLowDateTime;
+    *modified=(ticks-116444736000000000ull)*100ull;
+#else
+    struct stat info;if(stat(path,&info) || !S_ISREG(info.st_mode))return 0;
+    *size=(unsigned long long)info.st_size;
+#ifdef __APPLE__
+    *modified=(unsigned long long)info.st_mtimespec.tv_sec*1000000000ull+info.st_mtimespec.tv_nsec;
+#else
+    *modified=(unsigned long long)info.st_mtim.tv_sec*1000000000ull+info.st_mtim.tv_nsec;
+#endif
+#endif
+    return 1;
+}
+unsigned long long s3_import_source_revision(const char *path)
+{
+    unsigned long long values[2];if(!input_stat(path,values,values+1))return 0;
+    unsigned long long hash=revision_bytes(1469598103934665603ull,path,strlen(path));
+    hash=revision_bytes(hash,values,sizeof values);return hash?hash:1;
+}
+unsigned long long s3_import_tool_revision(void)
+{
+    char directory[1024],builder[1200];
+    const char *override=getenv("SONIC3K_IMPORT_HELPER");
+    if(override && *override)return s3_import_source_revision(override);
+    if(!genesis_executable_directory(directory,sizeof directory) ||
+       !join(builder,sizeof builder,directory,
+#ifdef _WIN32
+             "S3KCampaignBuilder.exe"
+#else
+             "S3KCampaignBuilder"
+#endif
+       ))return 0;
+    /* The shipped helper contains every recipe. Unbundled source scripts
+     * have no durable ticket: revalidate them once per launcher invocation. */
+    return s3_import_source_revision(builder);
+}
+
 static void output_line(char *line,char detail[256],
                         void (*progress)(void *,float,const char *),void *user)
 {
@@ -87,13 +141,13 @@ static void output_chunk(FILE *log,const char *bytes,size_t count,
 }
 
 static int media_import(unsigned kind,const char *disc,const char *rom,const char *settings,
-                 char content[1024],char music[1024],char *error,size_t capacity,
+                 char content[1024],char music[1024],S3ImportInputs *inputs,char *error,size_t capacity,
                  void (*progress)(void *,float,const char *),void *user)
 {
     char root[1024],cache[1200],receipt[1280],log_path[1280],script[1200],helper[1200],builder[1200];
     char exe_dir[1024]={0},line[4096],detail[256]={0};int code=1;
-    content[0]=music[0]=0;parent(root,sizeof root,settings);
-    if(kind<1 || kind>6 || !rom||!*rom||!disc||!*disc){snprintf(error,capacity,"Select your cartridge and owned media first.");return 0;}
+    content[0]=music[0]=0;if(inputs)memset(inputs,0,sizeof *inputs);parent(root,sizeof root,settings);
+    if(kind<1 || kind>6 || !rom||!*rom||!disc||!*disc){snprintf(error,capacity,"Select your original cartridge or disc first.");return 0;}
     if(!join(cache,sizeof cache,root,kind==6?"sonic-custom-music":kind==5?"sonic-sound-donors":kind==4?"sonic-cd-imports":"sonic-rom-imports"))goto path_error;
 #ifdef _WIN32
     unsigned long pid=GetCurrentProcessId();
@@ -118,7 +172,7 @@ static int media_import(unsigned kind,const char *disc,const char *rom,const cha
     if(override&&*override) {
         if(strlen(override)>=sizeof builder)goto path_error;
         strcpy(builder,override);
-        if(!exists(builder)){snprintf(error,capacity,"The selected import helper is unavailable.");return 0;}
+        if(!exists(builder)){snprintf(error,capacity,"Game preparation is unavailable. Check that the complete game is installed.");return 0;}
     } else if(!join(builder,sizeof builder,exe_dir,
 #ifdef _WIN32
                     "S3KCampaignBuilder.exe"
@@ -133,7 +187,7 @@ static int media_import(unsigned kind,const char *disc,const char *rom,const cha
         if(!join(script,sizeof script,root,script_name))goto path_error;
         if(!exists(script))join(script,sizeof script,exe_dir,kind==4?S3_CD_IMPORT_SOURCE:S3_ROM_IMPORT_SOURCE);
     }
-    if(!bundled&&!exists(script)){snprintf(error,capacity,"Import tools are missing. Extract the complete game package.");return 0;}
+    if(!bundled&&!exists(script)){snprintf(error,capacity,"Game preparation is unavailable. Check that the complete game is installed.");return 0;}
     if(!join(helper,sizeof helper,exe_dir,
 #ifdef _WIN32
              "scd_pack_validate.exe"
@@ -142,10 +196,10 @@ static int media_import(unsigned kind,const char *disc,const char *rom,const cha
 #endif
     ))goto path_error;
     if(!exists(helper))join(helper,sizeof helper,exe_dir,S3_CD_IMPORT_VALIDATOR);
-    if(kind==4&&!exists(helper)){snprintf(error,capacity,"Sonic CD import validator is missing beside the game executable.");return 0;}
+    if(kind==4&&!exists(helper)){snprintf(error,capacity,"Sonic CD preparation is unavailable. Check that the complete game is installed.");return 0;}
     if(remove(receipt)&&errno!=ENOENT)goto io_error;
     FILE *log=fopen(log_path,"wb");if(!log)goto io_error;
-    if(progress)progress(user,-1,kind==6?"Preparing your custom music...":kind==5?"Verifying your sound donor and preparing its themes...":kind==4?"Checking your owned disc and preparing stages and music...":"Checking your owned cartridge and preparing its campaign...");
+    if(progress)progress(user,-1,kind==6?"Preparing your custom music...":kind==5?"Preparing your selected music...":kind==4?"Preparing Sonic CD stages and music...":"Preparing stages from your cartridge...");
     const char *python=getenv("SONIC3K_PYTHON");
     const char *campaigns[]={"","sonic1","sonic2","megamix","sonic_cd","sound","custom"};
     const char *args[20];unsigned argc=0;
@@ -175,7 +229,7 @@ static int media_import(unsigned kind,const char *disc,const char *rom,const cha
     /* WindowsApps' python.exe can open the Store. Prefer the installed Python
      * launcher and never activate that alias from a background import. */
     if(!found||wcsstr(executable,L"\\Microsoft\\WindowsApps\\python.exe")) {
-        fclose(log);snprintf(error,capacity,"Import helper unavailable. Extract the complete game package.");return 0;
+        fclose(log);snprintf(error,capacity,"Game preparation is unavailable. Check that the complete game is installed.");return 0;
     }
     for(unsigned i=0;args[i];i++) {
         if(!wide(args[i],part,4096)||!argument(command,32768,&used,part)) {
@@ -195,7 +249,7 @@ static int media_import(unsigned kind,const char *disc,const char *rom,const cha
     start.hStdInput=CreateFileW(L"NUL",GENERIC_READ,FILE_SHARE_READ|FILE_SHARE_WRITE,&sa,OPEN_EXISTING,0,NULL);
     int launched=CreateProcessW(executable,command,NULL,NULL,TRUE,CREATE_NO_WINDOW,NULL,NULL,&start,&process)!=0;
     CloseHandle(wr);if(start.hStdInput!=INVALID_HANDLE_VALUE)CloseHandle(start.hStdInput);
-    if(!launched){CloseHandle(rd);fclose(log);snprintf(error,capacity,"Unable to start the owned-media importer.");return 0;}
+    if(!launched){CloseHandle(rd);fclose(log);snprintf(error,capacity,"Unable to prepare the selected game image.");return 0;}
     /* A console host or descendant can retain stdout after Python exits.
      * Completion belongs to this child, not to every inherited pipe handle.
      * Read only available bytes, then drain the final snapshot on child exit. */
@@ -254,35 +308,47 @@ static int media_import(unsigned kind,const char *disc,const char *rom,const cha
     GetExitCodeProcess(process.hProcess,&exit_code);code=(int)exit_code;
     CloseHandle(process.hThread);CloseHandle(process.hProcess);
 #endif
-    if(code){snprintf(error,capacity,"%s See %s",*detail?detail:"Owned-media import failed.",log_path);return 0;}
+    if(code){snprintf(error,capacity,"%s See %s",*detail?detail:"Unable to prepare the selected game image.",log_path);return 0;}
 #endif
     FILE *result=fopen(receipt,"rb");if(!result)goto io_error;int format=0,audio_absent=0;
     while(fgets(line,sizeof line,result)) {
         line[strcspn(line,"\r\n")]=0;
         if(!strcmp(line,"format=1"))format=1;
         else if(kind==4&&!strcmp(line,"audio=absent"))audio_absent=1;
+        else if(kind==4 && inputs && !strncmp(line,"input=",6)) {
+            char *end;unsigned long long size=strtoull(line+6,&end,10),modified;
+            if(*end++!=':'){format=0;break;}
+            modified=strtoull(end,&end,10);
+            if(*end++!=':' || !*end || strlen(end)>=1024 || inputs->count>=S3_IMPORT_INPUT_LIMIT){format=0;break;}
+            unsigned long long actual_size,actual_modified;
+            if(!input_stat(end,&actual_size,&actual_modified) || actual_size!=size || actual_modified!=modified){format=0;break;}
+            unsigned n=inputs->count++;strcpy(inputs->paths[n],end);
+            inputs->revisions[n]=s3_import_source_revision(end);
+            if(!inputs->revisions[n]){format=0;break;}
+        }
         else if(!strncmp(line,"content=",8)&&strlen(line+8)<1024)strcpy(content,line+8);
         else if(kind==4&&!strncmp(line,"music=",6)&&strlen(line+6)<1024)strcpy(music,line+6);
         else if(kind==3&&!strncmp(line,"rom=",4)&&strlen(line+4)<1024)strcpy(music,line+4);
     }
     fclose(result);remove(receipt);
+    if(kind==4 && inputs && !inputs->count)format=0;
     if(format&&*content&&((kind==1||kind==2||kind==5||kind==6)||*music||(kind==4&&audio_absent)))return 1;
-    snprintf(error,capacity,"Importer returned an incomplete installation; previous selection retained.");return 0;
-path_error:snprintf(error,capacity,"Import path is too long or invalid.");return 0;
-io_error:snprintf(error,capacity,"Unable to read or write the private import directory.");return 0;
+    snprintf(error,capacity,"Preparation did not complete. Your previous selection is unchanged.");return 0;
+path_error:snprintf(error,capacity,"The selected game image path is too long or invalid.");return 0;
+io_error:snprintf(error,capacity,"Unable to prepare game data in the settings folder.");return 0;
 }
 
 int s3_cd_import(const char *disc,const char *rom,const char *settings,
-                 char content[1024],char music[1024],char *error,size_t capacity,
+                 char content[1024],char music[1024],S3ImportInputs *inputs,char *error,size_t capacity,
                  void (*progress)(void *,float,const char *),void *user)
-{return media_import(4,disc,rom,settings,content,music,error,capacity,progress,user);}
+{return media_import(4,disc,rom,settings,content,music,inputs,error,capacity,progress,user);}
 
 int s3_rom_import(unsigned kind,const char *source,const char *rom,const char *settings,
                   char content[1024],char donor[1024],char *error,size_t capacity,
                   void (*progress)(void *,float,const char *),void *user)
 {
     if(kind<1 || kind>3){snprintf(error,capacity,"Unsupported cartridge campaign.");return 0;}
-    return media_import(kind,source,rom,settings,content,donor,error,capacity,progress,user);
+    return media_import(kind,source,rom,settings,content,donor,NULL,error,capacity,progress,user);
 }
 
 int s3_sound_donor_import(const char *source,const char *expected,const char *settings,char content[1024],
@@ -290,9 +356,9 @@ int s3_sound_donor_import(const char *source,const char *expected,const char *se
                          void (*progress)(void *,float,const char *),void *user)
 {
     char unused[1024];
-    return media_import(5,source,expected,settings,content,unused,error,capacity,progress,user);
+    return media_import(5,source,expected,settings,content,unused,NULL,error,capacity,progress,user);
 }
 
 int s3_custom_music_import(const char *source,const char *track,const char *settings,char content[1024],
                          char *error,size_t capacity,void (*progress)(void *,float,const char *),void *user)
-{char unused[1024];return media_import(6,source,track,settings,content,unused,error,capacity,progress,user);}
+{char unused[1024];return media_import(6,source,track,settings,content,unused,NULL,error,capacity,progress,user);}

@@ -31,13 +31,13 @@ int scd_resource_open(ScdResource *out,const char *path,int audio,char *error,un
 {
     static const uint8_t source[32]={0xdb,0x17,0x11,0x0d,0x5c,0x9f,0x80,0xe7,0xa0,0xec,0x92,0xea,0xd5,0xb2,0x3c,0x9e,
         0x52,0x4b,0x53,0xdf,0x9f,0xf6,0xb5,0x06,0x9c,0x73,0x52,0xe1,0xd3,0x57,0x92,0x5f};
-    const char *message="Choose a Sonic CD resource built with tools/build_sonic_cd_pack.py";
+    const char *message="Sonic CD needs preparation";
     ScdResource r={0};FILE *f=NULL;uint8_t *scratch=NULL;
     if(!out || !path || !*path || strlen(path)>=sizeof r.path)goto fail;
     f=fopen(path,"rb");if(!f)goto fail;
     if(fseek(f,0,SEEK_END))goto fail;
     long n=ftell(f);unsigned count=audio?34:11,head=64+count*28;
-    message="Invalid or outdated Sonic CD resource; reimport your original disc";
+    message="Sonic CD data is outdated or incomplete";
     if(n<(long)(head+12) || n>(audio?700L:32L)*1024*1024)goto fail;
     r.size=(uint32_t)n;r.count=count;snprintf(r.path,sizeof r.path,"%s",path);
     uint8_t h[64],directory[34*28],footer[12];

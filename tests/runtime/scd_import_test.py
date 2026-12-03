@@ -1,5 +1,6 @@
 """Transaction tests: incomplete imports cannot replace an installed pair."""
 from pathlib import Path
+import json
 import sys
 import tempfile
 from types import SimpleNamespace
@@ -15,6 +16,7 @@ class ImportTests(unittest.TestCase):
     def test_data_only_image_publishes_content_without_fabricated_audio(self):
         with tempfile.TemporaryDirectory() as tmp:
             root = Path(tmp);calls = []
+            original=root/'owned.iso';original.write_bytes(b'original disc fixture')
             def content(args, **kwargs):
                 calls.append(args[args.index('--kind') + 1])
                 write_pack(Path(args[args.index('--out') + 1]), b'SCDP',
@@ -22,7 +24,7 @@ class ImportTests(unittest.TestCase):
                 return 0
             with patch.object(importer, 'build_pack', side_effect=content):
                 bundle = importer.import_disc('disc.iso', 's3k.bin', root, None,
-                    source=SimpleNamespace(track_info=[SimpleNamespace(kind='MODE1/2048')]))
+                    source=SimpleNamespace(track_info=[SimpleNamespace(kind='MODE1/2048')],source_path=original,input_paths={original}))
             self.assertEqual(calls, ['content'])
             self.assertFalse((bundle / importer.NAMES[1]).exists())
             receipt = root / 'result.ini';importer.write_receipt(receipt, bundle)
@@ -68,7 +70,7 @@ class ImportTests(unittest.TestCase):
             for name in importer.NAMES:
                 self.assertEqual((installed / name).read_bytes(), b'previous owned resource')
 
-    def test_complete_pair_publication_reuse_and_corruption_rejection(self):
+    def test_complete_pair_publication_reuse_and_corruption_repair(self):
         with tempfile.TemporaryDirectory() as tmp:
             root = Path(tmp)
 
@@ -87,8 +89,11 @@ class ImportTests(unittest.TestCase):
                 prior = receipt.read_bytes()
                 self.assertIn(str(first / importer.NAMES[0]).encode(), prior)
                 (first / importer.NAMES[1]).write_bytes(b'corrupt cache')
-                with self.assertRaises(ValueError):
-                    importer.import_disc('disc.cue', 's3k.bin', root, None)
+                repaired=importer.import_disc('disc.cue', 's3k.bin', root, None)
+                self.assertNotEqual(first,repaired)
+                self.assertEqual((first/importer.NAMES[1]).read_bytes(),b'corrupt cache')
+                importer.verify_bundle(repaired,json.loads((repaired/'manifest.json').read_text()))
+                self.assertEqual(importer.import_disc('disc.cue','s3k.bin',root,None),repaired)
                 self.assertEqual(receipt.read_bytes(), prior)
                 self.assertFalse(list(root.glob('.pending-*')))
 

@@ -1403,14 +1403,6 @@
         ]
       },
       {
-        "source": "docs/SOUND_DRIVER_MODS.md",
-        "destination": "docs/SOUND_DRIVER_MODS.md"
-      },
-      {
-        "source": "docs/EVENT_MUSIC.md",
-        "destination": "docs/EVENT_MUSIC.md"
-      },
-      {
         "source": "docs/STAGE_PACKS.md",
         "destination": "docs/STAGE_PACKS.md",
         "programs": [
@@ -1441,13 +1433,6 @@
       {
         "source": "docs/SONIC_CD.md",
         "destination": "docs/SONIC_CD.md",
-        "programs": [
-          "Sonic3KRecomp"
-        ]
-      },
-      {
-        "source": "docs/SONIC_CD_VALIDATION.md",
-        "destination": "docs/SONIC_CD_VALIDATION.md",
         "programs": [
           "Sonic3KRecomp"
         ]

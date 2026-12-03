@@ -108,6 +108,20 @@ class CampaignTransactions(unittest.TestCase):
         self.assertNotEqual(a,b);self.assertEqual((a/'sonic1-stages.pak').read_bytes(),previous)
         self.assertIn(str(a/'sonic1-stages.pak').encode(),self.receipt.read_bytes())
 
+    def test_corrupt_cached_campaign_is_repaired_and_reused(self):
+        prior={p:p.read_bytes() for p in (self.source,self.host,self.settings,self.save,self.journal,self.receipt)}
+        with patch('build_stage_pack.main',side_effect=self.fake_build)as build,patch.object(importer,'converter_fingerprint',return_value='version-a'):
+            old=importer.import_campaign('sonic2',self.source,self.host,self.cache)
+            broken=old/'sonic2-stages.pak';broken.write_bytes(b'damaged')
+            repaired=importer.import_campaign('sonic2',self.source,self.host,self.cache)
+            self.assertNotEqual(old,repaired)
+            importer.validate_pack(repaired/'sonic2-stages.pak',2)
+            self.assertEqual(broken.read_bytes(),b'damaged')
+            self.assertEqual(importer.import_campaign('sonic2',self.source,self.host,self.cache),repaired)
+            self.assertEqual(build.call_count,2)
+        self.assertFalse(list(self.cache.glob('.pending-*')))
+        for path,original in prior.items():self.assertEqual(path.read_bytes(),original)
+
     def test_same_length_normalized_host_reaches_converter(self):
         original=self.host.read_bytes()
         normalized=b'fixed host'
@@ -132,7 +146,8 @@ class CampaignTransactions(unittest.TestCase):
         with patch('build_stage_pack.main',side_effect=self.fake_build),patch.object(importer,'converter_fingerprint',return_value='version-a'):
             a=importer.import_campaign('sonic2',self.source,self.host,self.cache)
             (a/'sonic2-stages.pak').write_bytes(b'damaged')
-            with self.assertRaises(ValueError):importer.import_campaign('sonic2',self.source,self.host,self.cache)
+            with patch('build_stage_pack.main',side_effect=fail):
+                with self.assertRaises(ValueError):importer.import_campaign('sonic2',self.source,self.host,self.cache)
         self.assertFalse(list(self.cache.glob('.pending-*')))
         for p,data in prior.items():self.assertEqual(p.read_bytes(),data)
 
