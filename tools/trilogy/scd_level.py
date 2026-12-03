@@ -17,7 +17,7 @@ tri_scd_map).
     scd_level.py --disc DIR [--out build/Release/scd.bin] [--window 0x600000]
                  [--only R11A,...]
 
-scd.bin   "TSCD", u16 version (3), u16 levels, u32 window base, u32 window
+scd.bin   "TSCD", u16 version (4), u16 levels, u32 window base, u32 window
           size, levels x { u16 zone_and_act, u16 flags, u32 offset, u32 size }
           One more entry, zone_and_act $FFFF (flags 1), is no level but Sonic
           CD's FM sound set (scd_sfx.py): its 32 KB SFX bank, then its table,
@@ -968,6 +968,52 @@ def music_track(lv):
     return 3 + ROUND_INDEX[lv.round] * 3 + {'A': 0, 'C': 1, 'D': 2}[lv.time]
 
 
+def ccz_pinball_data(level):
+    """Read CCZ collision data through its original PC-relative code references.
+
+    The caller supplies an already validated original-disc Level. The output is
+    three byte-height rows, then past/present/bad/good bumper-ID rows as BE words.
+    """
+    from scd_mmd import be16, s8, s16, scan
+
+    data = level.data
+
+    def table(signature, first, second, entries):
+        matches = scan(data, signature)
+        if len(matches) != 1:
+            raise ValueError(f'{level.name}: CCZ collision table code not unique')
+        at, captures, _ = matches[0]
+        offset = at + first + s8(captures[0])
+        if offset != at + second + s8(captures[1]):
+            raise ValueError(f'{level.name}: CCZ collision table references disagree')
+        if offset < 0 or offset + entries * 2 > len(data):
+            raise ValueError(f'{level.name}: CCZ collision table outside module')
+        return [offset + s16(be16(data, offset + index * 2))
+                for index in range(entries)]
+
+    slopes = table('04 41 00 12 6B ?? 30 3B 10 (B) 43 FB 00 (B) '
+                   '02 42 00 0F 02 43 00 0F', 8, 12, 3)
+    bumpers = table('D2 41 32 3B 10 (B) 43 FB 10 (B) 7C 00 3C 19',
+                    4, 8, 4)
+    result = bytearray()
+    for at in slopes:
+        if at < 0 or at + 16 > len(data):
+            raise ValueError(f'{level.name}: CCZ slope row outside module')
+        result.extend(data[at:at + 16])
+    for at in bumpers:
+        if at < 0 or at + 2 > len(data):
+            raise ValueError(f'{level.name}: CCZ bumper count outside module')
+        count = be16(data, at) + 1
+        if count > 16 or at + 2 + count * 2 > len(data):
+            raise ValueError(f'{level.name}: CCZ bumper row outside module')
+        result.extend(data[at + 2:at + 2 + count * 2])
+        if count < 16:
+            result.extend(struct.pack('>H', 0xFFFF))
+            result.extend(bytes((15 - count) * 2))
+    if len(result) != 176:
+        raise ValueError(f'{level.name}: CCZ pinball data has wrong size')
+    return bytes(result)
+
 def convert_objects(lv):
     """(object layout, ring layout, pointer table): common objects as S3K's own"""
     objs, rings = [], []
@@ -1344,6 +1390,11 @@ def object_art(win, lv, free, tables):
             anim_a = win.add(anim[1] if anim[1] is not None else anim_blob(lv.data, anim[0] - BASE))
         nseg, seg_a = ovl.get(aid, (0, 0))
         struct.pack_into('>IHHII', table, aid * ASSET_REC, win.add(maps) if maps else 0, tile & 0xE000, nseg, anim_a, seg_a)
+    # Original CCZ pinball slopes and bumper tile IDs, imported through the
+    # module's own PC-relative references rather than compiled private arrays.
+    if lv.name.startswith(('R31', 'R32')):
+        struct.pack_into('>IHHII', table, 127 * ASSET_REC, 0, 0, 0,
+                         win.add(ccz_pinball_data(lv)), 0)
     segtab = b''.join(struct.pack('>IHHHH', a, d, n | (0x8000 if x else 0), m, 0) for a, d, n, x, m in segs)
     secs_t = struct.pack('>H', len(lv.sections)) + b''.join(struct.pack('>H', lim) for lim, _, _ in lv.sections)
     struct.pack_into('>II', win.data, 0xE0, win.add(segtab + bytes(12), dedupe=False), win.add(secs_t, dedupe=False))
@@ -1692,7 +1743,7 @@ def main(argv=None):
         print(f'  FM sound set: {len(ids)} effects, bank at ${snd_addr:06X}')
     except (SystemExit, ValueError) as e:
         print(f'  no FM sound set: {e}')
-    head = bytearray(b'TSCD' + struct.pack('>HHII', 3, len(entries), a.window, WINDOW_SIZE))
+    head = bytearray(b'TSCD' + struct.pack('>HHII', 4, len(entries), a.window, WINDOW_SIZE))
     body = bytearray()
     off = len(head) + len(entries) * 12
     for za, flags, blob in entries:

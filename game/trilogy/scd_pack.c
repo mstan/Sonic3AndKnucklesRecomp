@@ -198,7 +198,7 @@ static int blob(const uint8_t *b,uint32_t n)
 static int levels(ScdPack *p)
 {
     const uint8_t *b=p->levels;uint32_t n=p->levels_size;unsigned seen[84]={0};
-    if(n<16+71*12 || memcmp(b,"TSCD",4) || w(b+4)!=3 || w(b+6)!=71 || l(b+8)!=SCD_WINDOW || l(b+12)!=SCD_WINDOW_SIZE)return 0;
+    if(n<16+71*12 || memcmp(b,"TSCD",4) || w(b+4)!=4 || w(b+6)!=71 || l(b+8)!=SCD_WINDOW || l(b+12)!=SCD_WINDOW_SIZE)return 0;
     uint32_t end=16+71*12;
     for(unsigned i=0;i<71;i++) {
         const uint8_t *e=b+16+i*12;unsigned za=w(e),flags=w(e+2);uint32_t at=l(e+4),size=l(e+8);
@@ -211,6 +211,10 @@ static int levels(ScdPack *p)
         unsigned z=za>>8,a=za&255;
         if(flags || z<0x40 || z>=0x5C || a>2 || (a==2 && ((z-0x40)&3)<2) || seen[(z-0x40)*3+a]++)return 0;
         if(!blob(b+at,size))return 0;
+        if(z>=0x44 && z<0x48 && a<2) {
+            const uint8_t *assets=guest(b+at,size,l(b+at+0x38),512*16);
+            if(!assets || !guest(b+at,size,l(assets+127*16+8),176))return 0;
+        }
     }
     if(end!=n || !p->sound)return 0;
     for(unsigned z=0;z<28;z++)for(unsigned a=0;a<3;a++)if(a<2 || (z&3)>=2)if(!seen[z*3+a])return 0;

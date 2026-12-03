@@ -2558,24 +2558,44 @@ static uint16_t scene_art_color(unsigned color,const GVDP *v)
 /* The entrance spans two physical spaces while its native doorway redraw
  * selects one global B canvas. Only extra columns project both authored banks;
  * the native viewport keeps every installed cell, palette and redraw phase. */
-static unsigned fbz_deform_band(int y,const uint16_t *heights,unsigned count)
+static unsigned fbz_deform_band(int y,unsigned heights,unsigned count)
 {
     unsigned band=0;
-    while(band+1<count && y>=heights[band])y-=heights[band++];
+    while(band+1<count) {
+        unsigned height=scene_read16(heights+band*2u);
+        if(y<(int)height)break;
+        y-=(int)height;++band;
+    }
     return band;
+}
+static unsigned fbz_inside_rate(unsigned band)
+{
+    /* Native FBZ_Deform increments the camera-rate accumulator once per
+     * group and writes it to the byte-indexed HScroll slots in this list. */
+    unsigned at=0x52D80u,rate=1;
+    while(at<0x52DAEu) {
+        int count=(int8_t)scene_read8(at++);
+        if(count<0 || (unsigned)(count+1)>0x52DAEu-at)break;
+        while(count-->=0)if(scene_read8(at++)==band*2u)return rate;
+        ++rate;
+    }
+    return 0;
+}
+static unsigned fbz_outside_band(unsigned band)
+{
+    for(unsigned n=0;n<9;n++)if(scene_read16(0x52DAEu+n*2u)==band*2u)return n;
+    return 0;
 }
 static int fbz_projection_x(int cx,int y,int outdoor)
 {
-    static const uint16_t inside_height[]={0x80,0x40,0x20,0x8,0x8,0x8,0x8,0x28,0x30,0x8,0x4,0x4,0xb8,0x30,0x10,0x10,0x30,0x28,0x18,0x10,0x30,0x30,0x10,0x10,0x30,0x28,0x18,0x10,0xb0,0x30,0x28,0x40,0x18,0x30,0x7fff};
-    static const uint8_t inside_speed[]={8,9,6,4,3,2,1,7,6,4,3,2,3,9,3,6,3,7,3,6,3,9,3,6,3,7,3,6,3,6,7,4,6,9,8};
-    static const uint16_t outside_height[]={0x30,0x20,0x30,0x10,0x10,0x10,0x10,0x10,0x7fff};
-    static const uint8_t outside_band[]={7,1,5,3,6,2,4,0,8};
+    /* Both deformation tables belong to the active cartridge. Read live
+     * image writes instead of retaining private copies of those words. */
     if(!outdoor) {
-        unsigned band=fbz_deform_band(y,inside_height,sizeof inside_height/sizeof *inside_height);
-        return (cx*inside_speed[band])>>4;
+        unsigned band=fbz_deform_band(y,0x52D28u,35);
+        return (cx*(int)fbz_inside_rate(band))>>4;
     }
-    unsigned band=fbz_deform_band(y,outside_height,sizeof outside_height/sizeof *outside_height);
-    unsigned n=outside_band[band];
+    unsigned band=fbz_deform_band(y,0x52D6Eu,9);
+    unsigned n=fbz_outside_band(band);
     uint32_t cloud=((uint32_t)s_world_frame[0xA9FC]<<24)|((uint32_t)s_world_frame[0xA9FD]<<16)|
         ((unsigned)s_world_frame[0xA9FE]<<8)|s_world_frame[0xA9FF];
     /* The native outdoor deformation consumes the old wind phase, then

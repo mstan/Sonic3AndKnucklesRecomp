@@ -2,8 +2,8 @@
 """Extract background-only math from the pinned CC0 Sonic CD C decompilation.
 
 Original cameras/events, drawing, game globals and player ABI are excluded.
-The output is portable fixed-width C; no disc data or emulator is needed by
-the running game. The original Sega CD CPU reference independently qualifies
+The output is portable fixed-width C. Runtime sine data comes from the
+player's loaded native cartridge; no original CD code or emulator is needed. The original Sega CD CPU reference independently qualifies
 behavior; successful generation alone establishes no original-game fidelity.
 """
 import argparse,hashlib,json,re,subprocess
@@ -131,10 +131,11 @@ def portable_work(body):
 
 def generate(source):
     src=source/'src';out=[];rows=[];profiles=[]
-    table=(src/'TBL0.C').read_text()
-    wave=re.search(r'unsigned char awasintbl\[256\]\s*=\s*\{.*?\};',table,re.S)[0]
-    out.append('static '+fixed_width(wave))
     trig=functions(re.sub(r'/\*.*?\*/','',(src/'ETC.C').read_text(),flags=re.S))['sinset'][1]
+    trig,count=re.subn(r'unsigned short sintable\[320\]\s*=\s*\{.*?\};',
+                       'const unsigned short *sintable = bg_ctx->sine;',trig,count=1,flags=re.S)
+    if count!=1:raise ValueError('Pinned sine source layout changed')
+    trig=trig.replace('sinset(', 'sinset(ScdBg *bg_ctx,',1)
     out.append('static '+fixed_width(trig))
     for r in (1,3,4,5,6,7,8):
         for act in range(1,4):
@@ -151,6 +152,8 @@ def generate(source):
                     todo.extend(c for c in re.findall(r'\b(\w+)\s*\(',fns[n][1]) if c in fns and c not in seen)
                 prefix='bg_'+level.lower()+'_'
                 def transform(body):
+                    body=re.sub(r'\bsinset\s*\(', 'sinset(bg_ctx, ',body)
+                    body=re.sub(r'\bawasintbl\b', 'bg_ctx->wave',body)
                     body=re.sub(r'\b(?:scroll_h|scroll_v|scrchk)\s*\(\s*\)\s*;', '',body)
                     for name in seen:
                         body=re.sub(r'\b'+name+r'\s*\(\s*(void\s*)?\)',prefix+name+'(bg_ctx)',body)

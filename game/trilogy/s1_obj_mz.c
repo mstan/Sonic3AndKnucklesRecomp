@@ -12,6 +12,8 @@
  * the S3 fire shield protects as it does in S3K.
  */
 #include "trilogy_obj.h"
+#include <stdio.h>
+#include <stdlib.h>
 
 #define S1_MZ          0x22
 #define SHIELD_FIRE    0x10           /* shield_reaction bit 4 */
@@ -1472,16 +1474,15 @@ static void basaran(uint32_t o)
 #define CK_DEAD    0x46       /* S1 obStatus bit 7 */
 #define CK_BODY_COLL 0xD7
 
-static const uint8_t ani_cat[128] = {
-    0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 1,
-    1, 1, 1, 1, 1, 1, 2, 2, 2, 2, 2, 3, 3, 3, 3, 3,
-    4, 4, 4, 4, 4, 4, 5, 5, 5, 5, 5, 6, 6, 6, 6, 6,
-    6, 6, 7, 7, 7, 7, 7, 7, 7, 7, 7, 7, 0xFF, 7, 7, 0xFF,
-    7, 7, 7, 7, 7, 7, 7, 7, 7, 7, 7, 7, 7, 7, 7, 6,
-    6, 6, 6, 6, 6, 6, 5, 5, 5, 5, 5, 4, 4, 4, 4, 4,
-    4, 3, 3, 3, 3, 3, 2, 2, 2, 2, 2, 1, 1, 1, 1, 1,
-    1, 1, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0xFF, 0, 0, 0xFF,
-};
+static uint8_t cater_frame(unsigned index)
+{
+    uint32_t data = tri_imported_blob(TRI_BLOB_S1_CAT_ANIMATION);
+    if (!data || index >= 128) {
+        fputs("[trilogy] Re-import Sonic 1 content for Caterkiller animation data\n", stderr);
+        exit(1);
+    }
+    return tri_rd8(data + index);
+}
 
 /* objoff_2C(a0,idx): index 16 lands on S1's cat_parent byte (the index) */
 static void ck_hist_set(uint32_t o, int idx, uint8_t v)
@@ -1632,7 +1633,7 @@ static void caterkiller(uint32_t o)
         if (d1 & 0x80) {
             int d0 = OB8(o, OBJ_angle) & 0x7F;
             SET8(o, OBJ_angle, OB8(o, OBJ_angle) + 4);
-            uint8_t a = ani_cat[d0];
+            uint8_t a = cater_frame(d0);
             if (a & 0x80) SET8(o, CK_FLAGS, d1 & 0x7F);
             else SET8(o, OBJ_frame, a + (d1 & 0x10));
         }
@@ -1647,8 +1648,8 @@ static void caterkiller(uint32_t o)
         if (OB8(o, CK_FLAGS) & 0x80) {
             int d0 = OB8(o, OBJ_angle) & 0x7F;
             SET8(o, OBJ_angle, OB8(o, OBJ_angle) + 4);
-            if (ani_cat[(d0 + 4) & 0x7F] & 0x80) SET8(o, OBJ_angle, OB8(o, OBJ_angle) + 4);
-            SET8(o, OBJ_frame, ani_cat[d0] + 8);
+            if (cater_frame((d0 + 4) & 0x7F) & 0x80) SET8(o, OBJ_angle, OB8(o, OBJ_angle) + 4);
+            SET8(o, OBJ_frame, cater_frame(d0) + 8);
         }
     }
     /* fall through */

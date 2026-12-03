@@ -25,6 +25,8 @@
 #include "trilogy_obj.h"
 #include "trilogy_hooks.h"
 #include "scd.h"
+#include <stdio.h>
+#include <stdlib.h>
 #include <string.h>
 
 /* trilogy_scdlevel.c: a Sonic CD block of the act's layout set at run time, its
@@ -85,17 +87,19 @@ static void bounce_off(uint32_t p)
 /* ======================================================================
  * The tile bumpers (playsp / boyo)
  * ==================================================================== */
-static const int16_t s_bumpers[4][16] = {                     /* by period: past, present, bad, good */
-    { 325, 326, -1 },
-    { 316, 326, 411, 430, 131, 132, 137, 138, 119, 118, 128, 127, 126, 125, 124, 130 },
-    { 316, 326, 357, 358, 131, 132, 137, 138, 119, 118, 128, 127, 126, 125, 124, 130 },
-    { 316, 326, 0, 0, 131, 132, 137, 138, 119, 118, 128, 127, 126, 125, 124, 130 },
-};
-static const uint8_t s_slopes[3][16] = {                      /* (bob3: the empty part's height by x) */
-    { 1, 1, 1, 2, 2, 2, 3, 3, 3, 4, 4, 4, 5, 5, 5, 6 },
-    { 6, 6, 7, 7, 7, 8, 8, 8, 9, 9, 9, 10, 10, 10, 11, 11 },
-    { 11, 12, 12, 12, 13, 13, 13, 14, 14, 14, 15, 15, 15, 16, 16, 16 },
-};
+/* Imported from this level's original CD program: three 16-byte slopes,
+ * then four 16-word bumper lists (past, present, bad and good), big-endian. */
+static uint32_t pinball_data(void)
+{
+    uint32_t data = o_asset_anim(SCDA_CCZ_PINBALL_DATA);
+    if (!data) {
+        fputs("[trilogy] Re-import Sonic CD content for Collision Chaos pinball data\n", stderr);
+        exit(1);
+    }
+    return data;
+}
+static int16_t bumper_block(unsigned period, unsigned index)
+{ return (int16_t)tri_rd16(pinball_data() + 48u + period * 32u + index * 2u); }
 #define MAX_BROKEN      64
 static struct { int16_t x, y; } s_broken[MAX_BROKEN];       /* (the burst bumpers' blocks, 16 px cells) */
 static int s_nbroken;
@@ -163,7 +167,7 @@ static void bob_slope(uint32_t p, int k, int x, int y, int flip)   /* bob3 (k: 9
     if (k >= 9) {
         int cx = x & 15, cy = y & 15;
         if (!flip) cx = 15 - cx;
-        if (cy < s_slopes[k - 9][cx]) { s_passed = 1; return; }
+        if (cy < tri_rd8(pinball_data() + (unsigned)(k - 9) * 16u + (unsigned)cx)) { s_passed = 1; return; }
     }
     uint8_t a = o_atan(OBS16(p, OBJ_x_vel), OBS16(p, OBJ_y_vel));
     a = (uint8_t)(-(int8_t)(uint8_t)(a + 0x80) - 0x20);
@@ -203,8 +207,8 @@ static int bumper_probe(uint32_t p, int x, int y)
     if (!b) return 0;
     int per = cd_period(), list = per == TRI_CD_PAST ? 0 : per == TRI_CD_PRESENT ? 1 : per == TRI_CD_BAD ? 2 : 3;
     int k = 0;
-    while (k < 16 && s_bumpers[list][k] >= 0 && s_bumpers[list][k] != b) k++;
-    if (k >= 16 || s_bumpers[list][k] < 0) return 0;
+    while (k < 16 && bumper_block((unsigned)list, (unsigned)k) >= 0 && bumper_block((unsigned)list, (unsigned)k) != b) k++;
+    if (k >= 16 || bumper_block((unsigned)list, (unsigned)k) < 0) return 0;
     if (OB8(p, P_ROUTINE) == 4) {                             /* (hurt: back to normal) */
         SET8(p, P_ROUTINE, 2);
         SET8(p, P_INVULN, 120);

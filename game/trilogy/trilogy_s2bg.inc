@@ -16,11 +16,15 @@ static S2Bg s2;
 #define S2_LINE(l, v) w32(RAM_H_scroll_buffer + (uint32_t)(l) * 4u, fg | (uint16_t)(v))
 
 /* ---- Emerald Hill (InitCam_EHZ / SwScrl_EHZ) ---------------------------- */
-static const int8_t s2_ripple[66] = {
-    1, 2, 1, 3, 1, 2, 2, 1, 2, 3, 1, 2, 1, 2, 0, 0,  2, 0, 3, 2, 2, 3, 2, 2, 1, 3, 0, 0, 1, 0, 1, 3,
-    1, 2, 1, 3, 1, 2, 2, 1, 2, 3, 1, 2, 1, 2, 0, 0,  2, 0, 3, 2, 2, 3, 2, 2, 1, 3, 0, 0, 1, 0, 1, 3,
-    1, 2,
-};
+static int8_t s2_ripple(unsigned index)
+{
+    uint32_t data = tri_imported_blob(TRI_BLOB_S2_RIPPLE);
+    if (!data || index >= 66) {
+        fputs("[trilogy] Re-import Sonic 2 content for its background ripple data\n", stderr);
+        exit(1);
+    }
+    return (int8_t)tri_rd8(data + index);
+}
 
 static void s2_ehz_init(void)
 {
@@ -41,7 +45,7 @@ static void s2_ehz_event(void)
     int16_t d3 = d0;
     if (!(r16(RAM_Level_frame_counter) & 7)) s2.layerdef--;      /* Vint_runcount & 7 */
     int rp = s2.layerdef & 0x1F;
-    for (int i = 0; i < 21; i++) S2_LINE(l++, d3 + s2_ripple[rp + i]);   /* sea */
+    for (int i = 0; i < 21; i++) S2_LINE(l++, d3 + s2_ripple((unsigned)(rp + i)));   /* sea */
     for (int i = 0; i < 11; i++) S2_LINE(l++, 0);
     d0 = (int16_t)(d2 >> 4);
     for (int i = 0; i < 16; i++) S2_LINE(l++, d0);
@@ -103,7 +107,7 @@ static void s2_cpz_event(void)
     for (int l = 0; l < 224; l++) {
         int y = bgy + l;
         if (((y & 0x3F0) >> 4) == 18)
-            S2_LINE(l, (int16_t)(-bx + s2_ripple[rp + (y & 15)]));
+            S2_LINE(l, (int16_t)(-bx + s2_ripple((unsigned)(rp + (y & 15)))));
     }
 }
 
@@ -142,7 +146,7 @@ static void s2_arz_event(void)
     int shy = 0;
     if (s2_screen_shaking) {                            /* the boss's pillars: shake the screen */
         int k = r16(RAM_Level_frame_counter) & 0x3F;
-        int8_t sy = s2_ripple[k], sx = s2_ripple[k + 1];
+        int8_t sy = s2_ripple((unsigned)k), sx = s2_ripple((unsigned)(k + 1));
         w16(RAM_Camera_Y_pos_copy, r16(RAM_Camera_Y_pos_copy) + sy);
         w16(RAM_Camera_X_pos_copy, r16(RAM_Camera_X_pos_copy) + sx);
         shy = sy;                                       /* (S2 shakes the BG's v-scroll too) */
@@ -198,7 +202,7 @@ static void s2_cnz_event(void)
     int ri = ripple ? 16 - left : 0;
     for (int l = 0; l < 224; l++) {
         int16_t v = (int16_t)-spd[row];
-        if (ripple) v = (int16_t)(v + s2_ripple[rp + ri++]);
+        if (ripple) v = (int16_t)(v + s2_ripple((unsigned)(rp + ri++)));
         S2_LINE(l, v);
         if (--left <= 0 && row < 9) {
             row++;
@@ -233,8 +237,8 @@ static void s2_htz_quake_event(void)
     int d0 = 0, d2 = 0;
     if (s2_screen_shaking) {
         int k = r16(RAM_Level_frame_counter) & 0x3F;
-        d0 = (uint8_t)s2_ripple[k];
-        d2 = (uint8_t)s2_ripple[k + 1];
+        d0 = (uint8_t)s2_ripple((unsigned)k);
+        d2 = (uint8_t)s2_ripple((unsigned)(k + 1));
         w16(RAM_Camera_Y_pos_copy, r16(RAM_Camera_Y_pos_copy) + d0);
         w16(RAM_Camera_X_pos_copy, r16(RAM_Camera_X_pos_copy) + d2);
     }
@@ -306,7 +310,7 @@ static void s2_mcz_event(void)
     int shy = 0;
     if (s2_screen_shaking) {                            /* the boss digging: shake the screen */
         int k = r16(RAM_Level_frame_counter) & 0x3F;
-        uint8_t sy = (uint8_t)s2_ripple[k], sx = (uint8_t)s2_ripple[k + 1];
+        uint8_t sy = (uint8_t)s2_ripple((unsigned)k), sx = (uint8_t)s2_ripple((unsigned)(k + 1));
         w16(RAM_Camera_Y_pos_copy, r16(RAM_Camera_Y_pos_copy) + sy);
         w16(RAM_Camera_X_pos_copy, r16(RAM_Camera_X_pos_copy) + sx);
         shy = sy;                                       /* (fixBugs: the row bands follow the v-scroll) */
@@ -371,7 +375,7 @@ static void s2_ooz_event(void)
     l = s2_ooz_put(l, fg, (int16_t)(d7 >> 4), 7);
     if (!(r16(RAM_Level_frame_counter) & 7)) s2.layerdef--;        /* (S2: Vint_runcount & 7) */
     int rp = s2.layerdef & 0x1F;
-    for (int i = 0; i < 33 && l >= 0; i++) S2_LINE(l--, s2_ripple[rp + i]);   /* the sun's glare */
+    for (int i = 0; i < 33 && l >= 0; i++) S2_LINE(l--, s2_ripple((unsigned)(rp + i)));   /* the sun's glare */
     l = s2_ooz_put(l, fg, (int16_t)(d7 >> 3), 8);
     l = s2_ooz_put(l, fg, (int16_t)(d7 >> 4), 8);
     l = s2_ooz_put(l, fg, (int16_t)(d7 >> 2), 8);
@@ -561,7 +565,7 @@ static void s2_dez_event(void)
     int d0 = 0;
     if (s2_dez_shake) {                                 /* (S2 shakes after the H-scroll: vertical only shows) */
         if (--s2_dez_shake_timer < 0) s2_dez_shake = 0;
-        d0 = (uint8_t)s2_ripple[r16(RAM_Level_frame_counter) & 0x3F];
+        d0 = (uint8_t)s2_ripple(r16(RAM_Level_frame_counter) & 0x3Fu);
         w16(RAM_Camera_Y_pos_copy, (uint16_t)(cy + d0));
     }
     w16(RAM_Camera_X_pos_BG_copy, (uint16_t)cx);

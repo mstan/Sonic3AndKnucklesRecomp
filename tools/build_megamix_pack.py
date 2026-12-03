@@ -130,6 +130,19 @@ def pack_blocks(pack,blocks,pinned):
         if flip_tile(stored,flags)!=pixels:raise ValueError('Packed terrain tile changed source pixels')
         struct.pack_into('>H',blocks,p,((tile&0xF800)^(flags<<11))|t)
 
+def imported_blobs(bank,source,donor):
+    """Preserve existing slots and bind Cat to the selected v3 cartridge."""
+    count=bb.be32(source,0x30) or 54  # legacy table's documented length
+    pointer=bb.be32(source,0x20)-bb.BANK_BASE
+    if count<54 or pointer<0x2040 or pointer>len(source) or count>(len(source)-pointer)//4:
+        raise ValueError('Incomplete common bank; reimport the original cartridge')
+    blobs=[bb.be32(source,pointer+i*4) for i in range(count)]
+    blobs.extend([0]*max(0,56-len(blobs)))
+    spec=bound_metadata(donor)['blobs']['54']
+    blobs[54]=bank.add(donor.blob(spec['address'],spec['size']))
+    struct.pack_into('>I',bank.data,0x30,len(blobs))
+    return blobs
+
 def extend(source,donor,retail,s3k):
     if len(source)<0x204C or source[-12:-8]!=b'SPK1':raise ValueError('Expected the complete original S1/S2 stage bank')
     size,crc=struct.unpack_from('>II',source,len(source)-8)
@@ -147,8 +160,7 @@ def extend(source,donor,retail,s3k):
     tables={0:bb.L0_MAP,1:bb.L1_PERM,2:list(range(16)),3:list(range(16))}
     objects=MegamixObjects(donor,retail,tables,bb.S3K_LEVEL_TILE_LIMIT)
     object_table=bank.add(objects.pointer_table(bb.S3K_ADDR))
-    blob_ptr=bb.be32(source,0x20)-bb.BANK_BASE
-    blobs=[bb.be32(source,blob_ptr+i*4) for i in range(54)]
+    blobs=imported_blobs(bank,source,donor)
     extptr=blobs[39]-bb.BANK_BASE;extpal=bytearray(source[extptr:extptr+128*64])
     animal_ptr=blobs[1]-bb.BANK_BASE;animals=bytearray(source[animal_ptr:animal_ptr+128])
     plc_ptr=blobs[2]-bb.BANK_BASE;animal_plcs=bytearray(source[plc_ptr:plc_ptr+128])
@@ -316,6 +328,8 @@ def upgrade_presentation(source,donor,s3k):
     metadata+=struct.pack('>IIII',bank.add(donor.blob(0x9FF2,256)),bank.add(donor.blob(0x1AE1C,256)),
         signpost(bank,donor,True),shadow_descriptor(bank,donor,s3k))
     struct.pack_into('>I',bank.data,0x24,bank.add(metadata))
+    blobs=imported_blobs(bank,source,donor)
+    struct.pack_into('>I',bank.data,0x20,bank.add(b''.join(struct.pack('>I',p)for p in blobs)))
     data=bytes(bank.data)
     return data+struct.pack('>4sII',b'SPK2',len(data),zlib.crc32(data))
 
@@ -327,8 +341,7 @@ def standalone_base(s3k,donor,directory):
         bb.main(['--s3k',str(s3k),'--zones','','--out',str(target)])
         source=target.read_bytes()
     bank=bb.Bank();bank.data=bytearray(source)
-    ptr=bb.be32(source,0x20)-bb.BANK_BASE
-    blobs=[bb.be32(source,ptr+i*4) for i in range(54)]
+    blobs=imported_blobs(bank,source,donor)
     tables={0:bb.L0_MAP,1:bb.L1_PERM,2:list(range(16)),3:list(range(16))}
     for key,spec in metadata['blobs'].items():
         raw=donor.blob(spec['address'],spec['size'])

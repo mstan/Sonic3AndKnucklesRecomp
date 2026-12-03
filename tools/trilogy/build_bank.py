@@ -53,7 +53,7 @@ S1 = {
 S1_ZONES = ['GHZ', 'LZ', 'MZ', 'SLZ', 'SYZ', 'SBZ']
 S3K_WATER_LINE0 = bytes(32)    # S3K underwater player palette line (read from the S3K ROM in main)
 S3K_DIAG_SPRING = (0, 0)        # ArtNem_DiagonalSpring (address, tiles), read from the S3K ROM in main
-S1_BLOBS = {'Ledge_SlopeData': 0x008BEE}
+S1_BLOBS = {'Ledge_SlopeData': 0x008BEE, 'Ani_Cat': 0x01749A}
 S1_ZONE_SONG = {'GHZ': 0x81, 'LZ': 0x82, 'MZ': 0x83, 'SLZ': 0x84, 'SYZ': 0x85, 'SBZ': 0x86}
 TRI_ZONE = {'GHZ': 0x20, 'LZ': 0x21, 'MZ': 0x22, 'SLZ': 0x23, 'SYZ': 0x24, 'SBZ': 0x25}
 
@@ -831,6 +831,12 @@ def main(argv=None):
     blobs.append(bank.add(bumpers))
     import knux_walldash                                    # TRI_BLOB_KNUX_WALLDASH (53): his spin dash + dust, turned up a wall
     blobs.append(bank.add(knux_walldash.build(Path(args.s3k).read_bytes())))
+    # Optional donor data has no synthetic substitute: absent donors retain a
+    # null slot, so runtime consumers can request reimport explicitly.
+    cat = S1_BLOBS['Ani_Cat']
+    blobs.append(bank.add(s1rom[cat:cat + 128]) if s1 else 0)  # 54: Ani_Cat, REV01
+    blobs.append(bank.add(s2_span('SwScrl_RippleData', 66)) if s2 else 0)  # 55
+    struct.pack_into('>I', bank.data, 0x30, len(blobs))
     print(f"  music: {len(sizes)} S1 songs, {sum(sizes)} bytes")
     struct.pack_into('>I', bank.data, 0x20, bank.add(b''.join(struct.pack('>I', a) for a in blobs)))
     build_title_cards(bank, Path(args.s3k).read_bytes())

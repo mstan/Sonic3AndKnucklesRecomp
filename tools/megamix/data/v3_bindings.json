@@ -85,6 +85,11 @@
       "method": "raw",
       "size": 256
     },
+    "54": {
+      "address": 123196,
+      "method": "raw",
+      "size": 128
+    },
     "6": {
       "address": 886992,
       "method": "tiles",

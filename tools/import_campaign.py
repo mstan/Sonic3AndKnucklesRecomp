@@ -14,6 +14,7 @@ import zipfile
 TOOLS=Path(__file__).resolve().parent
 sys.path.insert(0,str(TOOLS))
 from trilogy.owned_rom import read_rom
+from split_campaign_packs import validate_imported_data
 
 KINDS={'sonic1':('s1',1),'sonic2':('s2',2),'megamix':('megamix',3)}
 MAX_PACK=64*1024*1024
@@ -37,9 +38,12 @@ def validate_pack(path,content):
     path=Path(path)
     if path.stat().st_size>MAX_PACK:raise ValueError('Campaign pack is oversized')
     data=path.read_bytes()
-    if len(data)<0x204C or data[:6]!=b'TRLG\0\1' or data[0x28:0x2E]!=b'CPK1'+bytes((content,1)):
+    if len(data)<0x204C or data[:6]!=b'TRLG\0\1' or data[0x28:0x2D]!=b'CPK1'+bytes((content,)):
         raise ValueError('Wrong campaign resource')
+    if data[0x2D]!=2 or data[0x2E:0x30]!=bytes(2):
+        raise ValueError('Campaign data is outdated; reimport your original cartridge')
     if data[-12:-8] not in (b'SPK1',b'SPK2'):raise ValueError('Campaign resource lacks its checksum')
+    validate_imported_data(data,content)
     if content==3 and data[-12:-8]!=b'SPK2':raise ValueError('Megamix needs its versioned character/stage graph')
     size,crc=struct.unpack_from('>II',data,len(data)-8)
     if size!=len(data)-12 or zlib.crc32(data[:-12])!=crc:raise ValueError('Campaign resource checksum mismatch')

@@ -35,12 +35,9 @@ static int mm_after_credits;
 static const uint16_t k_mm_zones[7]={0x3400,0x3600,0x3800,0x3500,0x3700,0x3900,0x3902};
 
 static const uint16_t k_s1_zones[7] = { 0x2000, 0x2200, 0x2400, 0x2100, 0x2300, 0x2500, 0x2502 };   /* GHZ MZ SYZ LZ SLZ SBZ FZ */
-static const uint16_t k_s3k_zones[14] = { 0x000, 0x100, 0x200, 0x300, 0x500, 0x600, 0x700, 0x400, 0x800, 0x900,
-                                          0x1601, 0xA00, 0xB00, 0xC00 };                         /* LevelList_DA6E */
-/* SaveGame_NextLevel (zone*2 + act) */
-static const uint8_t k_next_level[24][2] = {
-    {1,1},{2,2},{3,3},{4,4},{8,8},{5,5},{6,6},{7,7},{9,9},{0xA,0xA},{0xC,0xC},{0xD,0xD},{0xE,0xE},
-    {0,0},{0,0},{0,0},{0,0},{0,0},{0,0},{0,0},{0,0},{0,0},{0xA,0xB},{0xD,0} };
+/* This layer is compiled only for the validated S3K cartridge. Keep the native
+ * level catalog and progression in its loaded image, including mod writes. */
+static uint16_t s3k_zone(unsigned index) { return tri_rd16(0xDA6Eu + index * 2u); }
 
 uint16_t tri_code_to_za(int code)
 {
@@ -48,7 +45,7 @@ uint16_t tri_code_to_za(int code)
     if (code < 0) return 0;
     if (code < CODE_S2) return k_s1_zones[code];
     if (code < CODE_S3K) return (uint16_t)((0x28 + code - CODE_S2) << 8);
-    if (code < CODE_MM) return k_s3k_zones[code - CODE_S3K];
+    if (code < CODE_MM) return s3k_zone((unsigned)(code - CODE_S3K));
     if(s3_stage_pack_megamix && code<39)return k_mm_zones[code-CODE_MM];
     if(code>=CODE_CD && code<110) {
         unsigned row=(unsigned)(code-CODE_CD),round=row/10,k=row%10;
@@ -77,7 +74,7 @@ int tri_za_to_code(uint16_t za)
         static const uint8_t order[7]={0,3,1,4,2,5,6};
         return campaign_display(tri_campaign_mask(),CODE_MM+order[z-0x34]);
     }
-    for (int i = 0; i < 14; i++) if ((k_s3k_zones[i] >> 8) == z) return campaign_display(tri_campaign_mask(),CODE_S3K + i);
+    for (int i = 0; i < 14; i++) if ((s3k_zone((unsigned)i) >> 8) == z) return campaign_display(tri_campaign_mask(),CODE_S3K + i);
     return 0;
 }
 
@@ -140,7 +137,7 @@ static void save_game_s3k(void)
     {
         uint16_t za = r16(RAM_Current_zone_and_act);
         int z = za >> 8;
-        int d0 = CODE_S3K + (z < 24 ? k_next_level[z][za & 1] : 0);
+        int d0 = CODE_S3K + (z < 24 ? tri_rd8(0xC404u + (unsigned)z * 2u + (za & 1u)) : 0);
         uint16_t pm = r16(RAM_Player_mode);
         int completed;
         if (pm == 3) completed = d0 >= CODE_S3K + 0xC;

@@ -10,8 +10,14 @@ static uint32_t hash_word(uint32_t h, int16_t v)
     return (h ^ ((uint16_t)v >> 8)) * 16777619u;
 }
 
-int main(void)
+int main(int argc,char **argv)
 {
+    uint8_t sine[512];
+    if(argc!=2){fputs("Supply the original Sonic & Knuckles cartridge path\n",stderr);return 10;}
+    FILE *rom=fopen(argv[1],"rb");
+    if(!rom)return 10;
+    int ready=fseek(rom,0x1D64,SEEK_SET)==0 && fread(sine,1,sizeof sine,rom)==sizeof sine;
+    fclose(rom);if(!ready)return 10;
     ScdBg *s = scd_bg_create();
     if (!s) return 1;
     /* MMZ3 Bad's first 224 lines move at half the horizontal camera rate.
@@ -19,7 +25,7 @@ int main(void)
      * returning to the original camera must restore its exact phase. */
     const int offsets[]={39,101,238,736};
     for(unsigned n=0;n<sizeof offsets/sizeof offsets[0];n++) {
-        ScdBgInput in={0};ScdBgOutput out;int offset=offsets[n];
+        ScdBgInput in={0};ScdBgOutput out;in.sine_data=sine;in.sine_bytes=sizeof sine;int offset=offsets[n];
         if(!scd_bg_reset(s,0x5B02,&in))return 5;
         in.camera_x=(int16_t)offset;
         if(!scd_bg_step_wide(s,&in,&out,offset*256))return 6;
@@ -30,7 +36,7 @@ int main(void)
     }
     for (unsigned replay = 0; replay < 2; replay++) {
         for (unsigned n = 0; n < sizeof vectors / sizeof *vectors; n++) {
-            ScdBgInput in = {0}; ScdBgOutput out;
+            ScdBgInput in = {0}; ScdBgOutput out;in.sine_data=sine;in.sine_bytes=sizeof sine;
             in.camera_x = vectors[n].x; in.camera_y = vectors[n].y;
             in.player_x = vectors[n].px; in.player_y = vectors[n].py;
             if (!scd_bg_reset(s, vectors[n].stage, &in)) return 2;

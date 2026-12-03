@@ -296,13 +296,32 @@ void s3_restoration_post_reset(void)
     const int xs[]={48,64,80,88,96,112};
     for(unsigned i=0;i<6;i++)piece(blob+at+28+(8+i)*6,sizes[i],tiles[i],xs[i]);
     at+=112;unsigned text_offset=(unsigned)at,source=0x80E6;
+    unsigned native_name[17];
+    for(unsigned row=0;row<17;row++) {
+        native_name[row]=source;
+        source+=(unsigned)g_rom[source]+2u;
+    }
+    /* Compose the restored name from the player's existing native glyphs:
+     * MUSHROOM/space and L from Hill, V/A/E from Lava Reef, Y from Sky.
+     * Keeping these as live source references also honours image mods. */
+    static const uint8_t name_source[15][2]={
+        {6,0},{6,1},{6,2},{6,3},{6,4},{6,5},{6,6},{6,7},{6,8},
+        {9,2},{9,1},{6,11},{6,12},{9,6},{11,2}};
     for(unsigned row=0;row<17;row++){
+        source=native_name[row];
         unsigned size=g_rom[source]+1;
         if(row==6){
-            static const char name[]="MUSHROOM VALLEY";blob[at++]=sizeof name-2;
-            for(unsigned i=0;i<sizeof name-1;i++)blob[at++]=name[i]==' '?0:(uint8_t)(name[i]-'A'+30);
-        } else {memcpy(blob+at,g_rom+source,size+1);at+=size+1;}
-        source+=size+1;
+            if(at+sizeof name_source/sizeof *name_source+1u>sizeof blob)goto name_unavailable;
+            blob[at++]=(uint8_t)(sizeof name_source/sizeof *name_source-1u);
+            for(unsigned i=0;i<sizeof name_source/sizeof *name_source;i++) {
+                unsigned entry=native_name[name_source[i][0]],index=name_source[i][1];
+                if(index>g_rom[entry])goto name_unavailable;
+                blob[at++]=g_rom[entry+1u+index];
+            }
+        } else {
+            if(at+size+1u>sizeof blob)goto name_unavailable;
+            memcpy(blob+at,g_rom+source,size+1);at+=size+1;
+        }
     }
     unsigned offset=(g_rom_ext_size+1)&~1u;
     if(offset>0x3F0000u || at>sizeof blob)goto failed;
@@ -313,6 +332,11 @@ void s3_restoration_post_reset(void)
     name_art=0x400000u+offset;name_map=name_art+map_offset;level_names=name_art+text_offset;
     s3_video_set_title_card_name_map(name_map);
     fprintf(stderr,"[restoration] Mushroom Valley native title/level-select name enabled\n");return;
+name_unavailable:
+    /* A content mod can shorten the donor names. Leave that mod's native
+     * names in place when its glyph references no longer provide ours. */
+    names_active=0;
+    fprintf(stderr,"[restoration] Native name glyphs unavailable; keeping current names\n");return;
 failed:
     fprintf(stderr,"[restoration] Cannot prepare Mushroom Valley artwork from this cartridge\n");exit(1);
 }
