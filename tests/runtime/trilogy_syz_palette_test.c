@@ -93,13 +93,25 @@ static void validate(uint8_t *p,unsigned bytes,int expected)
 }
 static void validation_test(void)
 {
-    uint8_t p[0x2800+12]={0};memcpy(p,"TRLG\0\1",6);memcpy(p+0x28,"CPK1\1\1",6);
+    uint8_t p[0x2800+12]={0};memcpy(p,"TRLG\0\1",6);memcpy(p+0x28,"CPK1\1\2",6);
+    /* Synthetic donor records satisfy the current campaign schema. Keep them
+     * below the SYZ bitmap so each rejection below still tests its bounds. */
+    lng(p,TB_BLOB_COUNT,56);lng(p,TB_BLOBS,0x402218);
+    lng(p,0x2218+TRI_BLOB_S1_CAT_ANIMATION*4,0x402310);
+    lng(p,0x2218+TRI_BLOB_S2_RIPPLE*4,0x402310);
+    lng(p,0x2218+TRI_BLOB_S2_SS*4,0x402040);
+    for(unsigned i=53;i<58;i++) {
+        unsigned at=0x22F8+(i-53)*2;
+        lng(p,0x2040+i*8,at-0x2040);lng(p,0x2040+i*8+4,2);p[at]=1;
+    }
+    lng(p,0x2040+58*8,0x2302-0x2040);lng(p,0x2040+58*8+4,8);
     static const unsigned counts[]={3,4,3,3,3,3},ptrs[]={0,4,8,0x1c,0x20,0x28,0x2c,0x30,0x34};
     for(unsigned z=0;z<6;z++)for(unsigned a=0;a<counts[z];a++) {
         unsigned e=0x40+(z*4+a)*0x40;p[e+0x25]=1;
         for(unsigned k=0;k<sizeof ptrs/sizeof ptrs[0];k++)lng(p,e+ptrs[k],0x402040);
     }
-    validate(p,0x2800,1); /* legacy flag zero: no extra bitmap required */
+    validate(p,0x2800,1); /* flag zero: no extra bitmap required */
+    p[0x2D]=1;validate(p,0x2800,0);p[0x2D]=2; /* old schema rejected explicitly */
     unsigned e=0x440;lng(p,e+0x3c,0x4024F0);p[e+0x26]=S3_PACK_S1_PLANE_EXTPAL;
     p[0x2700]=2;validate(p,0x2800,1); /* full $310 bytes, exact payload end */
     lng(p,e+0x3c,0x4024F1);validate(p,0x2800,0); /* one byte short */
@@ -111,6 +123,8 @@ static void validation_test(void)
     p[0x2700]|=1;validate(p,0x2800,0);p[0x2700]&=~1u;
     p[0x2700+(S3_PACK_LEVEL_TILE_LIMIT>>3)]|=1u<<(S3_PACK_LEVEL_TILE_LIMIT&7);
     validate(p,0x2800,0);
+    p[0x2700+(S3_PACK_LEVEL_TILE_LIMIT>>3)]&=~(1u<<(S3_PACK_LEVEL_TILE_LIMIT&7));
+    validate(p,0x2800,1); /* restored bitmap: version/data did not mask bounds checks */
 }
 int main(void)
 {

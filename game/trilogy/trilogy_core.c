@@ -81,7 +81,7 @@ uint32_t tri_imported_blob(unsigned id)
     if(!count || count>s_bank_size/4 || id>=count || table<TRI_BANK_BASE+0x2040u ||
        table-TRI_BANK_BASE>s_bank_size-count*4)return 0;
     uint32_t address=tri_rd32(table+id*4);
-    unsigned bytes=id==TRI_BLOB_S1_CAT_ANIMATION?128:id==TRI_BLOB_S2_RIPPLE?66:
+    unsigned bytes=id==TRI_BLOB_S1_CAT_ANIMATION?128:id==TRI_BLOB_S2_RIPPLE?TRI_S2_BG_BYTES:
                    id==TRI_BLOB_S2_SS?59*8:1;
     return address>=TRI_BANK_BASE+0x2040u && bytes<=s_bank_size &&
            address-TRI_BANK_BASE<=s_bank_size-bytes?address:0;

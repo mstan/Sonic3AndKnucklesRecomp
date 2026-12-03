@@ -16,14 +16,24 @@ static S2Bg s2;
 #define S2_LINE(l, v) w32(RAM_H_scroll_buffer + (uint32_t)(l) * 4u, fg | (uint16_t)(v))
 
 /* ---- Emerald Hill (InitCam_EHZ / SwScrl_EHZ) ---------------------------- */
-static int8_t s2_ripple(unsigned index)
+static uint8_t s2_background_byte(unsigned index)
 {
     uint32_t data = tri_imported_blob(TRI_BLOB_S2_RIPPLE);
-    if (!data || index >= 66) {
-        fputs("[trilogy] Re-import Sonic 2 content for its background ripple data\n", stderr);
+    if (!data || index >= TRI_S2_BG_BYTES) {
+        fputs("[trilogy] Re-import Sonic 2 content for its background data\n", stderr);
         exit(1);
     }
-    return (int8_t)tri_rd8(data + index);
+    return tri_rd8(data + index);
+}
+/* Named fields in the player-imported background blob. */
+#define S2_BG(field,index) s2_background_byte(TRI_S2_BG_##field+(unsigned)(index))
+static int8_t s2_ripple(unsigned index)
+{
+    if(index>=66) {
+        fputs("[trilogy] Sonic 2 ripple index is outside the imported data\n",stderr);
+        exit(1);
+    }
+    return (int8_t)s2_background_byte(TRI_S2_BG_RIPPLE+index);
 }
 
 static void s2_ehz_init(void)
@@ -116,7 +126,6 @@ static void s2_cpz_event(void)
  * Camera_ARZ_BG_X_pos by at most 16px a frame); 16 rows of arbitrary heights
  * scroll at their own speeds, as S2 does it. bgx = Camera_BG_X_pos (pixels),
  * bg2x = Camera_ARZ_BG_X_pos (16.16), bgy = Camera_BG_Y_pos (16.16). */
-static const uint8_t s2_arz_rows[16] = { 176, 112, 48, 96, 21, 12, 14, 6, 12, 31, 48, 192, 240, 240, 240, 240 };
 
 static void s2_arz_init(void)
 {
@@ -164,11 +173,11 @@ static void s2_arz_event(void)
     int fgx = (int16_t)r16(RAM_Camera_X_pos_copy);
     uint32_t fg = (uint32_t)(uint16_t)(-fgx) << 16;
     int row = 0, left = bgy;                            /* the row at the top of the screen */
-    while (row < 15 && left >= s2_arz_rows[row]) { left -= s2_arz_rows[row]; row++; }
-    left = s2_arz_rows[row] - left;
+    while (row < 15 && left >= S2_BG(ARZ_ROWS,row)) { left -= S2_BG(ARZ_ROWS,row); row++; }
+    left = S2_BG(ARZ_ROWS,row) - left;
     for (int l = 0; l < 224; l++) {
         S2_LINE(l, -spd[row]);
-        if (--left <= 0 && row < 15) left = s2_arz_rows[++row];
+        if (--left <= 0 && row < 15) left = S2_BG(ARZ_ROWS,++row);
     }
     w16(RAM_Camera_X_pos_BG_copy, (uint16_t)bgx);
     w16(RAM_Camera_Y_pos_BG_copy, (uint16_t)bgy);
@@ -193,11 +202,10 @@ static void s2_cnz_event(void)
     for (int y = bgy & ~15; y < bgy + 224 + 16; y += 16) bg_band(y, y + 16, 0);
     int fgx = (int16_t)r16(RAM_Camera_X_pos_copy);
     uint32_t fg = (uint32_t)(uint16_t)(-fgx) << 16;
-    static const uint8_t heights[10] = { 16, 16, 16, 16, 16, 16, 16, 16, 0, 240 };
     int row = 0, left = bgy;
-    while (row < 9 && heights[row] && left >= heights[row]) { left -= heights[row]; row++; }
-    left = heights[row] ? heights[row] - left : 16 - left;
-    int ripple = heights[row] == 0;
+    while (row < 9 && S2_BG(CNZ_ROWS,row) && left >= S2_BG(CNZ_ROWS,row)) { left -= S2_BG(CNZ_ROWS,row); row++; }
+    left = S2_BG(CNZ_ROWS,row) ? S2_BG(CNZ_ROWS,row) - left : 16 - left;
+    int ripple = S2_BG(CNZ_ROWS,row) == 0;
     int rp = (-(int)(r8(RAM_Level_frame_counter + 1) >> 3)) & 0x1F;
     int ri = ripple ? 16 - left : 0;
     for (int l = 0; l < 224; l++) {
@@ -206,8 +214,8 @@ static void s2_cnz_event(void)
         S2_LINE(l, v);
         if (--left <= 0 && row < 9) {
             row++;
-            ripple = heights[row] == 0;
-            left = ripple ? 16 : heights[row];
+            ripple = S2_BG(CNZ_ROWS,row) == 0;
+            left = ripple ? 16 : S2_BG(CNZ_ROWS,row);
             ri = 0;
         }
     }
@@ -278,10 +286,10 @@ static void s2_htz_event(void)
         acc += step * 3;
     }
     step *= 4;
-    static const uint8_t runs[6] = { 3, 5, 7, 8, 10, 15 }, adds[6] = { 1, 1, 2, 2, 3, 3 };
+
     for (int r = 0; r < 6; r++) {                       /* cloud bands, faster towards the bottom */
-        for (int i = 0; i < runs[r]; i++) S2_LINE(l++, (int16_t)(acc >> 16));
-        acc += step * adds[r];
+        for (int i = 0; i < S2_BG(HTZ_RUNS,r); i++) S2_LINE(l++, (int16_t)(acc >> 16));
+        acc += step * S2_BG(HTZ_ADDS,r);
     }
     for (int r = 0; r < 3; r++) {
         for (int i = 0; i < 16; i++) S2_LINE(l++, (int16_t)(acc >> 16));
@@ -295,10 +303,6 @@ static void s2_htz_event(void)
  * The background camera stays at x 0 (plane B holds BG x 0-511); its y
  * follows the camera at 1/3 (act 1) or 1/6 (act 2). 24 row bands scroll at
  * 1/10 .. 9/10 of the camera, mirrored about the middle of the 512 lines. */
-static const uint8_t s2_mcz_rows[24] = { 37, 23, 18, 7, 7, 2, 2, 48, 13, 19, 32, 64,
-                                         32, 19, 13, 48, 2, 2, 7, 7, 32, 18, 23, 37 };
-static const uint8_t s2_mcz_speed[24] = { 9, 8, 7, 5, 4, 3, 2, 1, 5, 7, 8, 9,     /* TempArray_LayerDef: */
-                                          8, 7, 5, 1, 2, 3, 4, 5, 6, 7, 8, 9 };   /* n/10 of camera x */
 
 static void s2_mcz_init(void) { memset(&s2, 0, sizeof s2); }
 
@@ -317,20 +321,22 @@ static void s2_mcz_event(void)
     }
     int camx = (int16_t)r16(RAM_Camera_X_pos);
     int32_t d0 = (int32_t)(int16_t)(((int32_t)camx << 4) / 10) << 12;   /* camera x / 10 (16.16) */
-    int16_t v[10];
-    int32_t d1 = 0;
-    for (int k = 1; k <= 9; k++) { d1 += d0; v[k] = (int16_t)(d1 >> 16); }
+    /* Multiplication gives the native repeated-add accumulator modulo32
+     * bits for every imported rate, without indexing a fixed host array. */
+    uint32_t rate_step = (uint32_t)d0;
     bgy += shy;
     for (int y = bgy & ~15; y < bgy + 224 + 16; y += 16) bg_band(y, y + 16, 0);
     int fgx = (int16_t)r16(RAM_Camera_X_pos_copy);
     uint32_t fg = (uint32_t)(uint16_t)(-fgx) << 16;
     int row = 0;
     uint16_t left = (uint16_t)bgy;
-    while (row < 23 && left >= s2_mcz_rows[row]) { left = (uint16_t)(left - s2_mcz_rows[row]); row++; }
-    int n = s2_mcz_rows[row] - left;
+    while (row < 23 && left >= S2_BG(MCZ_ROWS,row)) { left = (uint16_t)(left - S2_BG(MCZ_ROWS,row)); row++; }
+    int n = S2_BG(MCZ_ROWS,row) - left;
     for (int l = 0; l < 224; l++) {
-        S2_LINE(l, -v[s2_mcz_speed[row]]);
-        if (--n <= 0) { row = (row + 1) % 24; n = s2_mcz_rows[row]; }
+        unsigned rate = S2_BG(MCZ_SPEED,row);
+        int16_t scroll = (int16_t)((rate_step * rate) >> 16);
+        S2_LINE(l, -scroll);
+        if (--n <= 0) { row = (row + 1) % 24; n = S2_BG(MCZ_ROWS,row); }
     }
     w16(RAM_Camera_X_pos_BG_copy, 0);
     w16(RAM_Camera_Y_pos_BG_copy, (uint16_t)bgy);
@@ -444,24 +450,6 @@ static void s2_scz_event(void)
  * (S2 tallies only the clouds' own speed - they don't follow the camera) */
 extern int16_t s2_wfz_bg_xoff, s2_wfz_bg_yoff;
 static int32_t s2_wfz_cloud[3];
-static const uint8_t s2_wfz_normal[39][2] = {
-    { 0xC0, 0 }, { 0xC0, 0 }, { 0x80, 0 },
-    { 0x20, 8 }, { 0x30, 0xC }, { 0x30, 0x10 }, { 0x20, 8 }, { 0x30, 0xC }, { 0x30, 0x10 },
-    { 0x20, 8 }, { 0x30, 0xC }, { 0x30, 0x10 }, { 0x20, 8 }, { 0x30, 0xC }, { 0x30, 0x10 },
-    { 0x20, 8 }, { 0x30, 0xC }, { 0x30, 0x10 }, { 0x20, 8 }, { 0x30, 0xC }, { 0x30, 0x10 },
-    { 0x20, 8 }, { 0x30, 0xC }, { 0x30, 0x10 }, { 0x20, 8 }, { 0x30, 0xC }, { 0x30, 0x10 },
-    { 0x20, 8 }, { 0x30, 0xC }, { 0x30, 0x10 }, { 0x20, 8 }, { 0x30, 0xC }, { 0x30, 0x10 },
-    { 0x20, 8 }, { 0x30, 0xC }, { 0x30, 0x10 }, { 0xC0, 0 }, { 0xC0, 0 }, { 0x80, 0 },
-};
-static const uint8_t s2_wfz_transition[38][2] = {
-    { 0xC0, 0 }, { 0xC0, 0 }, { 0x80, 0 },
-    { 0x20, 8 }, { 0x30, 0xC }, { 0x30, 0x10 }, { 0x20, 8 }, { 0x30, 0xC }, { 0x30, 0x10 },
-    { 0x20, 8 }, { 0x30, 0xC }, { 0x30, 0x10 }, { 0x20, 8 }, { 0x30, 0xC }, { 0x30, 0x10 },
-    { 0x20, 8 }, { 0x30, 0xC }, { 0x30, 0x10 }, { 0x20, 8 }, { 0x30, 0xC }, { 0x30, 0x10 },
-    { 0x20, 8 }, { 0x30, 0xC }, { 0x30, 0x10 }, { 0x80, 4 }, { 0x80, 4 },
-    { 0x20, 8 }, { 0x30, 0xC }, { 0x30, 0x10 }, { 0x20, 8 }, { 0x30, 0xC }, { 0x30, 0x10 },
-    { 0x20, 8 }, { 0x30, 0xC }, { 0x30, 0x10 }, { 0xC0, 0 }, { 0xC0, 0 }, { 0x80, 0 },
-};
 
 static void s2_wfz_init(void)
 {
@@ -472,6 +460,16 @@ static void s2_wfz_init(void)
 }
 
 static int s2_clamp16(int d) { return d < -16 ? -16 : d > 16 ? 16 : d; }
+
+static unsigned s2_wfz_index(unsigned rows,unsigned segment)
+{
+    unsigned index=s2_background_byte(rows+segment*2u+1u)>>2;
+    if(index>=5) {
+        fputs("[trilogy] Wing Fortress background selector is outside its scroll values\n",stderr);
+        exit(1);
+    }
+    return index;
+}
 
 static void s2_wfz_event(void)
 {
@@ -490,26 +488,26 @@ static void s2_wfz_event(void)
     int bgx = (int16_t)(s2.bgx >> 16), bgy = (int16_t)(s2.bgy >> 16);
     int16_t val[5] = { (int16_t)bgx, (int16_t)bgx, (int16_t)(s2_wfz_cloud[0] >> 16),
                        (int16_t)(s2_wfz_cloud[1] >> 16), (int16_t)(s2_wfz_cloud[2] >> 16) };
-    const uint8_t (*a)[2] = s2_wfz_normal;
+    unsigned rows = TRI_S2_BG_WFZ_NORMAL;
     int n = 39;
-    if (r16(RAM_Camera_X_pos) >= 0x2700) { a = s2_wfz_transition; n = 38; }
+    if (r16(RAM_Camera_X_pos) >= 0x2700) { rows = TRI_S2_BG_WFZ_TRANSITION; n = 38; }
     int base = bgy & 0x7FF;
     /* each 16-line band's scroll, by its line in the arrays (bands are 16-aligned) */
-    int seg = 0, end = a[0][0];
+    int seg = 0, end = s2_background_byte(rows);
     int16_t band[256 / 16 + 2];
     for (int y = bgy & ~15, k = 0; y < bgy + 224 + 16; y += 16, k++) {
         int pos = base + (y - bgy);
         if (pos < 0) pos = 0;
-        while (pos >= end && seg < n - 1) end += a[++seg][0];
-        band[k] = val[a[seg][1] >> 2];
+        while (pos >= end && seg < n - 1) end += s2_background_byte(rows+(unsigned)++seg*2u);
+        band[k] = val[s2_wfz_index(rows,(unsigned)seg)];
         bg_band(y, y + 16, band[k]);
     }
     uint32_t fg = (uint32_t)(uint16_t)(-cx) << 16;
-    seg = 0; end = a[0][0];
+    seg = 0; end = s2_background_byte(rows);
     for (int l = 0; l < 224; l++) {
         int pos = base + l;
-        while (pos >= end && seg < n - 1) end += a[++seg][0];
-        S2_LINE(l, (uint16_t)-val[a[seg][1] >> 2]);
+        while (pos >= end && seg < n - 1) end += s2_background_byte(rows+(unsigned)++seg*2u);
+        S2_LINE(l, (uint16_t)-val[s2_wfz_index(rows,(unsigned)seg)]);
     }
     w16(RAM_Camera_X_pos_BG_copy, (uint16_t)bgx);
     w16(RAM_Camera_Y_pos_BG_copy, (uint16_t)bgy);
@@ -518,10 +516,6 @@ static void s2_wfz_event(void)
  * at their own speeds, Earth's rim scales off one of them; the robot's slam
  * and the escape shake the screen (Screen_Shaking_Flag / DEZ_Shake_Timer) */
 static uint16_t s2_dez_layer[36];
-static const uint8_t s2_dez_rows[36] = {
-    128, 8, 8, 8, 8, 8, 8, 8, 8, 8, 8, 8, 8, 8, 8, 8, 8, 8, 8, 8, 8, 8, 8, 8, 8, 8, 8, 8, 8,
-    3, 5, 8, 16, 128, 128, 128,
-};
 static void s2_dez_init(void)
 {
     extern uint8_t s2_dez_shake;
@@ -534,11 +528,10 @@ static void s2_dez_event(void)
 {
     extern uint8_t s2_dez_shake;
     extern int16_t s2_dez_shake_timer;
-    static const uint8_t speed[23] = { 3, 2, 4, 1, 2, 4, 3, 4, 2, 6, 3, 4, 1, 2, 4, 3, 2, 3, 4, 1, 3, 4, 2 };
     int cx = (int16_t)r16(RAM_Camera_X_pos_copy), cy = (int16_t)r16(RAM_Camera_Y_pos_copy);
     uint16_t *a = s2_dez_layer;
     a[0] = (uint16_t)cx;
-    for (int k = 0; k < 23; k++) a[1 + k] = (uint16_t)(a[1 + k] + speed[k]);
+    for (int k = 0; k < 23; k++) a[1 + k] = (uint16_t)(a[1 + k] + S2_BG(DEZ_SPEED,k));
     a[24] = (uint16_t)(a[24] + 1);
     a[25] = (uint16_t)(a[24] >> 1);
     a[26] = (uint16_t)(a[26] + 3);
@@ -556,10 +549,10 @@ static void s2_dez_event(void)
     int bgy = cy;
     for (int y = bgy & ~15; y < bgy + 224 + 16; y += 16) bg_band(y, y + 16, cx);
     uint32_t fg = (uint32_t)(uint16_t)(-cx) << 16;
-    int seg = 0, end = s2_dez_rows[0];
+    int seg = 0, end = S2_BG(DEZ_ROWS,0);
     for (int l = 0; l < 224; l++) {
         int pos = bgy + l;
-        while (pos >= end && seg < 35) end += s2_dez_rows[++seg];
+        while (pos >= end && seg < 35) end += S2_BG(DEZ_ROWS,++seg);
         S2_LINE(l, (uint16_t)-(int16_t)a[seg]);
     }
     int d0 = 0;
@@ -571,4 +564,5 @@ static void s2_dez_event(void)
     w16(RAM_Camera_X_pos_BG_copy, (uint16_t)cx);
     w16(RAM_Camera_Y_pos_BG_copy, (uint16_t)(bgy + d0));
 }
+#undef S2_BG
 #undef S2_LINE

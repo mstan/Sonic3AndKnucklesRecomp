@@ -40,7 +40,7 @@ def validate_pack(path,content):
     data=path.read_bytes()
     if len(data)<0x204C or data[:6]!=b'TRLG\0\1' or data[0x28:0x2D]!=b'CPK1'+bytes((content,)):
         raise ValueError('Wrong campaign resource')
-    if data[0x2D]!=2 or data[0x2E:0x30]!=bytes(2):
+    if data[0x2D]!=(3 if content==2 else 2) or data[0x2E:0x30]!=bytes(2):
         raise ValueError('Campaign data is outdated; reimport your original cartridge')
     if data[-12:-8] not in (b'SPK1',b'SPK2'):raise ValueError('Campaign resource lacks its checksum')
     validate_imported_data(data,content)

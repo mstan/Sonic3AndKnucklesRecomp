@@ -1392,7 +1392,7 @@ def object_art(win, lv, free, tables):
         struct.pack_into('>IHHII', table, aid * ASSET_REC, win.add(maps) if maps else 0, tile & 0xE000, nseg, anim_a, seg_a)
     # Original CCZ pinball slopes and bumper tile IDs, imported through the
     # module's own PC-relative references rather than compiled private arrays.
-    if lv.name.startswith(('R31', 'R32')):
+    if lv.round == 3:
         struct.pack_into('>IHHII', table, 127 * ASSET_REC, 0, 0, 0,
                          win.add(ccz_pinball_data(lv)), 0)
     segtab = b''.join(struct.pack('>IHHHH', a, d, n | (0x8000 if x else 0), m, 0) for a, d, n, x, m in segs)

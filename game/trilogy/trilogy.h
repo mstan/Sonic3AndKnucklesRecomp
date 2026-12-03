@@ -172,7 +172,13 @@ enum {
 #define TRI_BLOB_S2_DAC         51  /* Sonic 2's DAC samples: u8 bank, u8 first S3K id, u8 count (s2_dac.py) */
 #define TRI_BLOB_S2_CNZ_BUMPERS 52  /* u16 offset of act 2's list; act 1's (after a 0,0,0 marker), act 2's: SpecialCNZBumpers (id, x, y words; x $FFFF ends) */
 #define TRI_BLOB_S1_CAT_ANIMATION 54 /* Ani_Cat from the original S1 cartridge */
-#define TRI_BLOB_S2_RIPPLE      55  /* SwScrl_RippleData from the original S2 cartridge */
+#define TRI_BLOB_S2_RIPPLE      55  /* original S2 background data; ripple is first */
+enum {
+    TRI_S2_BG_RIPPLE=0, TRI_S2_BG_ARZ_ROWS=66, TRI_S2_BG_CNZ_ROWS=82,
+    TRI_S2_BG_MCZ_ROWS=92, TRI_S2_BG_MCZ_SPEED=116, TRI_S2_BG_DEZ_ROWS=140,
+    TRI_S2_BG_DEZ_SPEED=176, TRI_S2_BG_WFZ_NORMAL=199, TRI_S2_BG_WFZ_TRANSITION=277,
+    TRI_S2_BG_HTZ_RUNS=353, TRI_S2_BG_HTZ_ADDS=359, TRI_S2_BG_BYTES=365
+};
 #define TRI_BLOB_KNUX_WALLDASH 53  /* Knuckles' spin dash frames + spin dash dust turned a quarter (knux_walldash.py) */
 #define TRI_BLOB_S2_ENDING      48  /* Sonic 2's ending: art, maps, palettes, credits (s2_ending.py) */
 #define TRI_BLOB_S2_WFZ_PALCYC  47  /* S2 CyclingPal_WFZFire (0), WFZBelt ($20), WFZ1 ($40), WFZ2 ($84) */

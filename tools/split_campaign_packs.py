@@ -8,6 +8,8 @@ Absolute guest pointers stay intact, avoiding guesses about pointer-like art.
 import argparse,os,struct,zlib
 from pathlib import Path
 
+S2_BG_BYTES=365
+
 def validate_imported_data(data,content):
     """Bound the new donor records before either installing or loading them."""
     size = len(data) - 12
@@ -27,7 +29,7 @@ def validate_imported_data(data,content):
     if content in (0, 1, 3):
         blob(54, 128)
     if content in (0, 2):
-        blob(55, 66)
+        blob(55, S2_BG_BYTES)
         ss = blob(49, 59 * 8)
         for item in range(53, 59):
             offset, length = struct.unpack_from('>II', data, ss + item * 8)
@@ -47,7 +49,7 @@ def split(data,content):
     if size!=len(data)-12 or zlib.crc32(data[:-12])!=crc:raise ValueError('Bank checksum mismatch')
     if content==3 and data[-12:-8]!=b'SPK2':raise ValueError('Megamix needs an extended bank')
     validate_imported_data(data,content)
-    out=bytearray(data[:-12]);out[0x28:0x30]=b'CPK1'+bytes([content,2,0,0])
+    out=bytearray(data[:-12]);out[0x28:0x30]=b'CPK1'+bytes([content,3 if content==2 else 2,0,0])
     found=0
     for i in range(128):
         p=0x40+i*0x40

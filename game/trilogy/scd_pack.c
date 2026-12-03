@@ -211,7 +211,7 @@ static int levels(ScdPack *p)
         unsigned z=za>>8,a=za&255;
         if(flags || z<0x40 || z>=0x5C || a>2 || (a==2 && ((z-0x40)&3)<2) || seen[(z-0x40)*3+a]++)return 0;
         if(!blob(b+at,size))return 0;
-        if(z>=0x44 && z<0x48 && a<2) {
+        if(z>=0x44 && z<0x48) {
             const uint8_t *assets=guest(b+at,size,l(b+at+0x38),512*16);
             if(!assets || !guest(b+at,size,l(assets+127*16+8),176))return 0;
         }

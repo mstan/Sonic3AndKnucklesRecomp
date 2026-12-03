@@ -1418,6 +1418,13 @@
         ]
       },
       {
+        "source": "docs/RELEASE_NOTES_0.8.23.md",
+        "destination": "docs/RELEASE_NOTES_0.8.23.md",
+        "programs": [
+          "Sonic3KRecomp"
+        ]
+      },
+      {
         "source": "docs/MEGAMIX_STAGE_PACK.md",
         "destination": "docs/MEGAMIX_STAGE_PACK.md",
         "programs": [

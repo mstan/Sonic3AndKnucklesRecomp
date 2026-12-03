@@ -18,7 +18,7 @@ static int imported_data(const uint8_t *data,uint32_t size,int content)
     const uint8_t *blobs=data+table-0x400000u;
     if((!content || content==1 || content==3) && !range(be32(blobs+54*4),128,size))return 0;
     if(!content || content==2) {
-        if(!range(be32(blobs+55*4),66,size))return 0;
+        if(!range(be32(blobs+55*4),365,size))return 0;
         uint32_t ss=be32(blobs+49*4);
         if(!range(ss,59*8,size))return 0;
         const uint8_t *records=data+ss-0x400000u;
@@ -144,7 +144,7 @@ int s3_pack_validate(const char *path, int content, char *error, unsigned capaci
         if(data[0x2C]!=content || !content) {
             message="This content pack belongs to a different campaign";goto done;
         }
-        if(data[0x2D]!=2 || data[0x2E] || data[0x2F]) {
+        if(data[0x2D]!=(content==2?3:2) || data[0x2E] || data[0x2F]) {
             message="Campaign data is outdated; reimport your original cartridge";goto done;
         }
     }

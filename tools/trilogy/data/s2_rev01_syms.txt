@@ -628,7 +628,17 @@ SpecialCNZBumpers_Act1 1781A
 SpecialCNZBumpers_Act2 1795E
 SpecialStage_ResultsLetters 7822
 StartLocations C1D0
+SwScrl_ARZ_RowHeights D5CE
+SwScrl_CNZ_RowHeights D156
+SwScrl_DEZ D382
+SwScrl_DEZ_RowHeights D48A
+SwScrl_HTZ C964
+SwScrl_HTZ_2P CB10
+SwScrl_MCZ CD2C
+SwScrl_MCZ_RowHeights CE6C
 SwScrl_RippleData C682
+SwScrl_WFZ_Normal_Array C916
+SwScrl_WFZ_Transition_Array C8CA
 byte_21C8E 21C8E
 byte_21CBF 21CBF
 byte_2B3C6 2B3C6
