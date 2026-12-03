@@ -19,6 +19,15 @@ from split_campaign_packs import validate_imported_data
 
 KINDS={'sonic1':('s1',1),'sonic2':('s2',2),'megamix':('megamix',3)}
 MAX_PACK=64*1024*1024
+FINGERPRINT_SCRIPTS=(
+    'import_campaign.py','build_stage_pack.py','build_megamix_pack.py',
+    'split_campaign_packs.py','import_sonic_cd.py','build_sonic_cd_pack.py',
+    'import_sound_donor.py','import_cd_sound_donor.py','import_custom_music.py',
+    'custom_smps.py','custom_vgm.py',
+)
+FINGERPRINT_EXTENSIONS=('.py','.json','.txt','.png')
+FINGERPRINT_IGNORED=('__pycache__','.cache','generated')
+FINGERPRINT_MEDIA=('disc_image.py','owned_media.py','sgcd_owned_extract.py')
 
 def progress(value,message):
     # Reuse the existing launcher worker's progress protocol.
@@ -27,13 +36,39 @@ def progress(value,message):
 def digest(path):
     with Path(path).open('rb')as stream:return hashlib.file_digest(stream,'sha256').hexdigest()
 
-def converter_fingerprint():
-    files=[TOOLS/'build_stage_pack.py',TOOLS/'build_megamix_pack.py',TOOLS/'split_campaign_packs.py',Path(__file__).resolve()]
+def converter_fingerprint(engine=None):
+    files=[TOOLS/name for name in FINGERPRINT_SCRIPTS]
     for directory in ('trilogy','megamix'):
-        files += [p for p in (TOOLS/directory).rglob('*') if p.is_file() and p.suffix in ('.py','.json','.txt','.png','.idx')]
-    value=hashlib.sha256(b'S3K-owned-campaign-import-1\0')
-    for p in sorted(files):value.update(str(p.relative_to(TOOLS)).replace('\\','/').encode()+b'\0'+p.read_bytes())
+        files += [p for p in (TOOLS/directory).rglob('*') if p.is_file() and
+                  p.suffix in FINGERPRINT_EXTENSIONS and not
+                  any(part in FINGERPRINT_IGNORED for part in p.relative_to(TOOLS).parts)]
+    files={p.relative_to(TOOLS).as_posix():p for p in files}
+    media=TOOLS/'segacd'
+    if engine is not None:
+        media=Path(engine)/'tools'/'segacd'
+    elif not all((media/name).is_file() for name in FINGERPRINT_MEDIA):
+        media=Path(os.environ.get('GENESIS_RECOMP_ROOT',TOOLS.parent/'segagenesisrecomp'))/'tools'/'segacd'
+    files.update(('segacd/'+name,media/name) for name in FINGERPRINT_MEDIA)
+    # Relative POSIX names and canonical text bytes make one recipe identity
+    # across Windows checkouts, AppImage mounts, frozen tools and Android.
+    # The generated Android .idx is not a source input; its original PNG is.
+    value=hashlib.sha256(b'S3K-owned-campaign-import-2\0')
+    for name,p in sorted(files.items()):
+        name=name.encode('utf-8');data=p.read_bytes()
+        if p.suffix in ('.py','.json','.txt'):data=data.replace(b'\r\n',b'\n').replace(b'\r',b'\n')
+        value.update(name+b'\0'+str(len(data)).encode('ascii')+b'\0'+data+b'\0')
     return value.hexdigest()
+
+def write_fingerprint_header(path,engine=None):
+    """The native readiness ticket and converter cache share this identity."""
+    fingerprint=converter_fingerprint(engine)
+    text=('/* Generated from the preparation recipes; do not edit. */\n'
+          '#ifndef SONIC3_CAMPAIGN_FINGERPRINT_H\n#define SONIC3_CAMPAIGN_FINGERPRINT_H\n'
+          f'/* SHA-256: {fingerprint} */\n'
+          f'#define S3_PREPARATION_FINGERPRINT 0x{fingerprint[:16]}ull\n#endif\n')
+    path=Path(path);path.parent.mkdir(parents=True,exist_ok=True)
+    if not path.is_file() or path.read_bytes()!=text.encode('utf-8'):
+        path.write_text(text,encoding='utf-8',newline='\n')
 
 def validate_pack(path,content):
     path=Path(path)
@@ -182,6 +217,15 @@ def write_receipt(path,bundle,kind):
         if os.path.exists(temp):os.unlink(temp)
 
 def main(argv=None, *, validate_on_install=False):
+    # Build metadata does not require any owner image or conversion arguments.
+    argv=list(sys.argv[1:] if argv is None else argv)
+    if '--fingerprint-header' in argv:
+        metadata=argparse.ArgumentParser(description='Write native preparation recipe identity')
+        metadata.add_argument('--fingerprint-header',required=True,type=Path)
+        metadata.add_argument('--fingerprint-engine',type=Path)
+        arguments=metadata.parse_args(argv)
+        write_fingerprint_header(arguments.fingerprint_header,arguments.fingerprint_engine)
+        return 0
     p=argparse.ArgumentParser(description=__doc__)
     p.add_argument('--campaign',required=True,choices=tuple(KINDS)+('sonic_cd','sound','custom'))
     for n in ('source','s3k','out'):p.add_argument('--'+n,required=True,type=Path)

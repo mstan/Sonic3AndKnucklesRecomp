@@ -31,7 +31,7 @@ int main(int argc,char **argv)
     }
     ok=s3_cd_import("incomplete.iso","fixture-rom.bin",argv[1],content,music,
                    NULL,error,sizeof error,NULL,NULL);
-    if(ok||!strstr(error,"incomplete")) {
+    if(ok||*music||!*error) {
         fputs("Undeclared missing music was accepted.\n",stderr);return 1;
     }
     began=seconds();

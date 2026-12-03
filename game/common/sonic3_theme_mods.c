@@ -1,11 +1,27 @@
 #include "sonic3_sound_themes.h"
 #include "sonic3_sound_driver.h"
+#include "scd_import.h"
 #if RECOMP_LAUNCHER
 #include "recomp_launcher.h"
 #include <stdio.h>
 #include <string.h>
 #define COPY(d,s) snprintf(d,sizeof(d),"%s",s)
 static const RecompLauncherCModProvider *base;
+static unsigned long long selection_epoch=1;
+static char provider_error[256];
+#ifdef RECOMP_LAUNCHER_HAS_PREPARE_ONLY_MODS
+static int media_prepared,using_prepare_worker;
+static unsigned long long prepared_revision,prepared_outputs,prepared_image_revision;
+static char prepared_image[1024];
+#endif
+static int selection_result(int ok)
+{
+    ++selection_epoch;provider_error[0]=0;
+#ifdef RECOMP_LAUNCHER_HAS_PREPARE_ONLY_MODS
+    media_prepared=0;
+#endif
+    return ok;
+}
 static const char package[]="sonic3.audio.event-themes";
 static const char *const group_ids[]={"shared-themes","sonic3-campaign","sandk-campaign"};
 static const char *const group_names[]={"Shared Themes","Sonic 3 Campaign","Sonic & Knuckles Campaign"};
@@ -93,12 +109,12 @@ static int feature_get(void *c,int i,RecompLauncherCModFeature *o)
     return 1;
 }
 static int enable(void *c,const char *p,const char *f,int on)
-{(void)c;s3_themes_clear_error();if(ours(p))return group_id(f)>=0&&s3_music_group_enable((unsigned)group_id(f),on);return base&&base->feature_enable&&base->feature_enable(base->ctx,p,f,on);}
+{(void)c;s3_themes_clear_error();if(ours(p))return selection_result(group_id(f)>=0&&s3_music_group_enable((unsigned)group_id(f),on));return base&&base->feature_enable&&base->feature_enable(base->ctx,p,f,on);}
 static int enable_package(void *c,const char *p,int on)
 {
     (void)c;s3_themes_clear_error();if(!ours(p))return base&&base->set_enabled&&base->set_enabled(base->ctx,p,on);
-    int any=0;for(int g=0;g<S3_MUSIC_GROUPS;g++)if(!on||selected(g)){any=1;if(!s3_music_group_enable((unsigned)g,on))return 0;}
-    return any?1:s3_music_group_enable(0,1);
+    int any=0;for(int g=0;g<S3_MUSIC_GROUPS;g++)if(!on||selected(g)){any=1;if(!s3_music_group_enable((unsigned)g,on))return selection_result(0);}
+    return selection_result(any?1:s3_music_group_enable(0,1));
 }
 static int option_get(void *c,const char *p,const char *f,int i,RecompLauncherCModOption *o)
 {
@@ -119,7 +135,7 @@ static int choice_get(void *c,const char *p,const char *f,const char *opt,int i,
 static int set_option(void *c,const char *p,const char *f,const char *opt,const char *v)
 {
     (void)c;s3_themes_clear_error();if(!ours(p))return base&&base->feature_set_option&&base->feature_set_option(base->ctx,p,f,opt,v);
-    int t=track_id(opt),g=group_id(f);return t>=0&&g>=0&&s3_music_group((unsigned)t)==(unsigned)g&&s3_music_pick((unsigned)t,v);
+    int t=track_id(opt),g=group_id(f);return selection_result(t>=0&&g>=0&&s3_music_group((unsigned)t)==(unsigned)g&&s3_music_pick((unsigned)t,v));
 }
 static int resource_count(void *c,const char *p,const char *f)
 {
@@ -143,13 +159,15 @@ static int resource_get(void *c,const char *p,const char *f,int i,RecompLauncher
     COPY(o->description,!strcmp(choice->id,"s1-s2")?"Choose your original Sonic 1 (JUE rev 0) or Sonic 2 (World rev 1) cartridge as a ZIP or raw ROM. Its music is shared by every compatible choice.":"Choose your original cartridge as a ZIP or raw ROM. Its music is shared by every matching track and game.");
     COPY(o->file_patterns,d>=S3_DONOR_CD_US?"*.cue,*.bin,*.sgcd,*.zip":"*.zip,*.bin,*.md,*.gen,*.68k,*");
     COPY(o->file_description,d>=S3_DONOR_CD_US?"Sonic CD disc or ZIP":"Genesis ROM or ZIP");
-    if(d>=S3_DONOR_CD_US)COPY(o->description,"Choose your original US disc as a CUE/BIN set, SGCD or ZIP with audio tracks. Selecting the disc prepares its compatible event and boss music. Unavailable tracks use Stock and keep your choices.");
-    COPY(o->path,s3_donor_verified((unsigned)d)?s3_donor_path((unsigned)d):"");
+    if(d>=S3_DONOR_CD_US)COPY(o->description,"Choose your original US disc as a CUE/BIN set, SGCD or ZIP with audio tracks. Its compatible event and boss music is prepared before Play when needed. Your original disc is remembered; unavailable tracks use Stock without losing your choices.");
+    COPY(o->path,d>=S3_DONOR_CD_US&&*s3_theme_cd_source()?s3_theme_cd_source():s3_donor_verified((unsigned)d)?s3_donor_path((unsigned)d):"");
     o->required=1;o->verified=s3_donor_verified((unsigned)d);o->import_on_select=1;
     for(unsigned track=0;track<S3_MUSIC_COUNT;track++)
         if(s3_music_group(track)==(unsigned)group_id(f)&&s3_music_available(track)&&s3_themes[track].enabled&&s3_theme_donor(track)==d&&!s3_theme_ready(track))o->verified=0;
     COPY(o->status,o->verified?"Verified; shared with all matching tracks":
-         d>=S3_DONOR_CD_US&&s3_donor_verified((unsigned)d)?"Select your original Sonic CD disc to make these music choices available":"Select the original image for this music");return 1;
+         d>=S3_DONOR_CD_US&&s3_theme_cd_preparation_failed()?"Selected CD music is unavailable; using Stock":
+         d>=S3_DONOR_CD_US&&s3_theme_cd_source_available()?"Selected music will be prepared before Play":
+         d>=S3_DONOR_CD_US?"Original disc unavailable; selected music uses Stock":"Select the original image for this music");return 1;
 }
 static int resource_import(void *c,const char *p,const char *f,const char *r,const char *path,const char *image,
                            void (*progress)(void *,float,const char *),void *user,char *error,size_t capacity)
@@ -159,13 +177,13 @@ static int resource_import(void *c,const char *p,const char *f,const char *r,con
     if(r&&!strncmp(r,"custom-",7)){
         int t=track_id(r+7);ok=t>=0&&s3_music_available((unsigned)t)&&s3_music_group((unsigned)t)==(unsigned)g&&s3_custom_import((unsigned)t,path,progress,user);
         if(ok&&s3_music_custom((unsigned)t))ok=s3_theme_enable((unsigned)t,1);
-        if(!ok&&error&&capacity)snprintf(error,capacity,"%s",s3_themes_error());return ok;
+        if(!ok&&error&&capacity)snprintf(error,capacity,"%s",s3_themes_error());return selection_result(ok);
     }
     if(r)for(int i=0;;i++){
         int t,d=requirement(g,i,&t);if(d<0)break;
         if(!strcmp(r,s3_donor_ids[d])){ok=s3_theme_import((unsigned)t,path,progress,user);break;}
     }
-    if(!ok&&error&&capacity)snprintf(error,capacity,"%s",s3_themes_error());return ok;
+    if(!ok&&error&&capacity)snprintf(error,capacity,"%s",s3_themes_error());return selection_result(ok);
 }
 static int resource_set(void *c,const char *p,const char *f,const char *r,const char *path)
 {
@@ -173,27 +191,97 @@ static int resource_set(void *c,const char *p,const char *f,const char *r,const 
     if(ours(p)){
         if(r&&!strncmp(r,"custom-",7)){
             int t=track_id(r+7),g=group_id(f);
-            return t>=0&&g>=0&&s3_music_available((unsigned)t)&&s3_music_group((unsigned)t)==(unsigned)g&&s3_custom_import((unsigned)t,path,NULL,NULL);
+            return selection_result(t>=0&&g>=0&&s3_music_available((unsigned)t)&&s3_music_group((unsigned)t)==(unsigned)g&&s3_custom_import((unsigned)t,path,NULL,NULL));
         }
         /* Replay restores resources before the selected options. A verified
          * shared-library entry is valid even while this section is disabled. */
         if(group_id(f)>=0&&r&&path)for(unsigned d=0;d<S3_DONOR_COUNT;d++)
-            if(!strcmp(r,s3_donor_ids[d])&&s3_donor_verified(d)&&!strcmp(path,s3_donor_path(d)))return 1;
+            if(!strcmp(r,s3_donor_ids[d])&&s3_donor_verified(d)&&
+               (!strcmp(path,s3_donor_path(d))||(d==S3_DONOR_CD_US&&!strcmp(path,s3_theme_cd_source()))))return selection_result(1);
         return resource_import(c,p,f,r,path,"",NULL,NULL,NULL,0);
     }
     return base&&base->feature_resource_set_path&&base->feature_resource_set_path(base->ctx,p,f,r,path);
 }
+#ifdef RECOMP_LAUNCHER_HAS_PREPARE_ONLY_MODS
+static unsigned long long preparation_revision(void *c)
+{
+    (void)c;unsigned long long revision=(selection_epoch^s3_themes_input_revision())*UINT64_C(1099511628211);
+    if(base&&base->prepare_with_progress&&base->preparation_revision)
+        revision=(revision^base->preparation_revision(base->ctx))*UINT64_C(1099511628211);
+    return revision;
+}
+static int own_media_ready(const char *image)
+{
+    return media_prepared&&image&&!strcmp(image,prepared_image)&&
+        prepared_image_revision==s3_import_source_revision(image)&&prepared_revision==preparation_revision(NULL)&&prepared_outputs==s3_themes_media_revision();
+}
+static int try_commit(void *c,const char *image)
+{
+    (void)c;if(!own_media_ready(image))return 0;
+    /* Legacy base commits validate settings on the UI thread. Only an actual
+     * delegated media preparer participates in this media-readiness ticket. */
+    if(base&&base->prepare_with_progress){
+        if(!base->try_commit||!base->preparation_revision)return 0;
+        return base->try_commit(base->ctx,image);
+    }
+    return 1;
+}
+typedef struct MusicProgress {
+    int (*report)(void *,float,const char *);void *user;int cancelled;
+} MusicProgress;
+static void music_progress(void *opaque,float fraction,const char *message)
+{
+    MusicProgress *progress=opaque;
+    if(progress->report&&!progress->report(progress->user,fraction,message))progress->cancelled=1;
+}
+static int prepare_with_progress(void *c,const char *image,int (*report)(void *,float,const char *),void *user)
+{
+    (void)c;using_prepare_worker=1;media_prepared=0;provider_error[0]=0;
+    unsigned long long epoch=selection_epoch;MusicProgress progress={report,user,0};
+    if(!image||strlen(image)>=sizeof prepared_image){COPY(provider_error,"The selected game image path is too long.");return 0;}
+    unsigned long long host=s3_import_source_revision(image);
+    music_progress(&progress,-1,"Preparing selected music...");
+    if(progress.cancelled)goto cancelled;
+    if(!s3_themes_prepare(music_progress,&progress))return 0;
+    if(progress.cancelled)goto cancelled;
+    if(base&&base->prepare_with_progress&&!base->prepare_with_progress(base->ctx,image,report,user))return 0;
+    music_progress(&progress,1,"Music ready");if(progress.cancelled)goto cancelled;
+    if(epoch!=selection_epoch||host!=s3_import_source_revision(image)){COPY(provider_error,"Music choices or the selected image changed during preparation. Choose Play to try again.");return 0;}
+    prepared_revision=preparation_revision(NULL);prepared_outputs=s3_themes_media_revision();
+    COPY(prepared_image,image);prepared_image_revision=s3_import_source_revision(image);media_prepared=1;return 1;
+cancelled:COPY(provider_error,"Preparation canceled. Your previous choices are unchanged.");return 0;
+}
+#endif
 static int commit(void *c,const char *image)
-{(void)c;if(!s3_themes_validate())return 0;if(base&&base->commit&&!base->commit(base->ctx,image))return 0;return s3_themes_save();}
+{
+    (void)c;provider_error[0]=0;
+    /* The shared preboot gateway checks the media ticket before this UI
+     * commit. In-session Resume saves next-restart choices without preparing
+     * or refusing them. Older front ends keep their synchronous fallback. */
+#ifdef RECOMP_LAUNCHER_HAS_PREPARE_ONLY_MODS
+    if(!using_prepare_worker)
+#endif
+    if(!s3_themes_prepare(NULL,NULL))return 0;
+    if(!s3_themes_validate())return 0;
+    if(base&&base->commit&&!base->commit(base->ctx,image))return 0;
+    return s3_themes_save();
+}
 static const char *last_error(void *c)
-{(void)c;return *s3_themes_error()?s3_themes_error():base&&base->last_error?base->last_error(base->ctx):"";}
+{(void)c;return *provider_error?provider_error:*s3_themes_error()?s3_themes_error():base&&base->last_error?base->last_error(base->ctx):"";}
 const RecompLauncherCModProvider *s3_theme_mods(const RecompLauncherCModProvider *common)
 {
     static RecompLauncherCModProvider p;base=common;if(base)p=*base;else memset(&p,0,sizeof p);
+    ++selection_epoch;provider_error[0]=0;
+#ifdef RECOMP_LAUNCHER_HAS_PREPARE_ONLY_MODS
+    media_prepared=0; /* Keep the observed worker capability across provider rebuilds. */
+#endif
     p.package_count=packages;p.package_get=package_get;p.set_enabled=enable_package;p.feature_count=features;p.feature_get=feature_get;p.feature_enable=enable;
     p.feature_option_get=option_get;p.feature_choice_get=choice_get;p.feature_set_option=set_option;
     p.feature_resource_count=resource_count;p.feature_resource_get=resource_get;p.feature_resource_set_path=resource_set;p.feature_resource_import=resource_import;
-    p.try_commit=NULL;p.preparation_revision=NULL;p.commit_worker_safe=0;
+    p.try_commit=NULL;p.preparation_revision=NULL;p.commit_with_progress=NULL;p.commit_worker_safe=0;
+#ifdef RECOMP_LAUNCHER_HAS_PREPARE_ONLY_MODS
+    p.prepare_with_progress=prepare_with_progress;p.try_commit=try_commit;p.preparation_revision=preparation_revision;
+#endif
     p.commit=commit;p.last_error=last_error;return &p;
 }
 #else

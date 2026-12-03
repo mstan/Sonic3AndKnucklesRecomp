@@ -209,11 +209,12 @@ find_package(Python3 QUIET COMPONENTS Interpreter)
 if(Python3_Interpreter_FOUND)
     add_executable(scd_import_process_test runtime/scd_import_process_test.c
         "${CMAKE_SOURCE_DIR}/game/trilogy/scd_import.c")
-    target_include_directories(scd_import_process_test PRIVATE "${CMAKE_SOURCE_DIR}/game/trilogy")
+    target_include_directories(scd_import_process_test PRIVATE "${CMAKE_SOURCE_DIR}/game/trilogy"
+        "${CMAKE_BINARY_DIR}/sonic3k-campaign-identity")
     target_compile_definitions(scd_import_process_test PRIVATE
         S3_CD_IMPORT_SOURCE="${CMAKE_CURRENT_LIST_DIR}/runtime/scd_import_process_fixture.py"
         S3_CD_IMPORT_VALIDATOR="$<TARGET_FILE:scd_pack_validate>")
-    add_dependencies(scd_import_process_test scd_pack_validate)
+    add_dependencies(scd_import_process_test scd_pack_validate Sonic3KRecomp_campaign_identity)
     file(MAKE_DIRECTORY "${CMAKE_CURRENT_BINARY_DIR}/import-process")
     add_test(NAME scd_import_process COMMAND scd_import_process_test
         "${CMAKE_CURRENT_BINARY_DIR}/import-process/settings.ini")

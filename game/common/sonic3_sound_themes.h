@@ -34,6 +34,15 @@ extern const char *const s3_donor_ids[S3_DONOR_COUNT];
 extern const char *const s3_donor_names[S3_DONOR_COUNT];
 void s3_themes_load(const char *settings, const char *mode);
 int s3_themes_save(void);
+/* Heavy validation/conversion belongs on the shared preparation worker only. */
+int s3_themes_prepare(void (*progress)(void *,float,const char *),void *user);
+void s3_themes_offer_cd_source(const char *path);
+const char *s3_theme_cd_source(void);
+int s3_theme_cd_source_available(void);
+int s3_theme_cd_preparation_failed(void);
+/* Metadata/stat only; no content reads or preparation. */
+unsigned long long s3_themes_input_revision(void);
+unsigned long long s3_themes_media_revision(void);
 int s3_themes_validate(void);
 int s3_theme_choices(unsigned theme);
 const S3ThemeChoice *s3_theme_choice(unsigned theme, unsigned choice);

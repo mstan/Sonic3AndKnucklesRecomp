@@ -15,6 +15,10 @@ TRACKS={'game-over':31,'act-clear':28,'invincibility':30,
 def import_cd_donor(source, output, receipt, expected):
     from build_sonic_cd_pack import source_identity
     from segacd.owned_media import open_disc
+    source=Path(source).resolve()
+    original=str(source)
+    if len(original.encode('utf-8'))>=1024 or any(c in original for c in '\r\n'):
+        raise ValueError('The original disc path is too long or contains a newline')
     output=Path(output).resolve();output.mkdir(parents=True,exist_ok=True)
     with open_disc(source,output) as disc:
         header=disc.system_area()
@@ -31,7 +35,7 @@ def import_cd_donor(source, output, receipt, expected):
         bundle=output/(donor+'-'+identity)
         stage=Path(tempfile.mkdtemp(prefix='.cd-sound-',dir=output))
         try:
-            lines=['format=1','donor='+donor,'source_sha256='+identity]
+            lines=['format=1','donor='+donor,'source_sha256='+identity,'source_path='+original]
             for event,number in TRACKS.items():
                 if not any(t.number==number and t.kind=='AUDIO' for t in disc.track_info):
                     raise ValueError('The selected image has no event audio tracks; choose the full CUE/BIN, SGCD or CD ZIP')
@@ -43,16 +47,21 @@ def import_cd_donor(source, output, receipt, expected):
                     audio.setnchannels(2);audio.setsampwidth(2);audio.setframerate(44100);audio.writeframes(raw)
                 digest=hashlib.sha256(target.read_bytes()).hexdigest()
                 lines.extend((event+'.path='+bundle.name+'/'+target.name,event+'.sha256='+digest))
+            if bundle.is_symlink() or (bundle.exists() and not bundle.is_dir()):
+                raise ValueError('The music cache location is not a regular directory')
             if bundle.exists():
+                # All replacements were derived and validated above from the
+                # original disc. Repair missing or damaged derived recordings
+                # before publishing their manifest; preserve the source disc.
                 for event in TRACKS:
                     existing=bundle/(event+'.wav')
-                    if existing.exists() and existing.read_bytes()!=(stage/(event+'.wav')).read_bytes():
-                        raise ValueError('Cached CD audio changed; existing installation retained')
-                # Extend an older verified library only after checking every
-                # existing recording. Saves and previous tracks stay intact.
+                    if existing.is_symlink() or (existing.exists() and not existing.is_file()):
+                        raise ValueError('The music cache contains an invalid recording path')
                 for event in TRACKS:
-                    existing=bundle/(event+'.wav')
-                    if not existing.exists():os.rename(stage/(event+'.wav'),existing)
+                    existing=bundle/(event+'.wav');prepared=stage/(event+'.wav')
+                    if (not existing.exists() or existing.stat().st_size!=prepared.stat().st_size
+                            or existing.read_bytes()!=prepared.read_bytes()):
+                        os.replace(prepared,existing)
             else:
                 os.rename(stage,bundle)
             manifest=output/(donor+'.ini')

@@ -1,6 +1,7 @@
 #include "stage_pack.h"
 #include "scd_resource.h"
 #include "scd_import.h"
+#include "sonic3_sound_themes.h"
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
@@ -24,7 +25,7 @@ static char s_cd_disc_path[1024];
 static S3ImportInputs s_cd_inputs;
 static int s_cd_data_only;
 static char s_rom_source[3][1024];
-static unsigned long long s_source_tickets[4],s_revision=1,s_prepared_revision;
+static unsigned long long s_source_tickets[4],s_revision=1,s_prepared_revision,s_prepared_host;
 static char s_prepared_image[1024];
 static int s_prepared,s_selection_dirty;
 static const char *keys[]={"sonic1","sonic2","megamix","sonic_cd"};
@@ -59,7 +60,7 @@ void s3_stage_pack_load(const char *settings)
     s3_cd_audio_path[0]=s_cd_disc_path[0]=0;s_music_checked=0;s3_cd_ufo_practice=0;s_cd_data_only=0;
     memset(s_rom_source,0,sizeof s_rom_source);
     memset(&s_cd_inputs,0,sizeof s_cd_inputs);
-    memset(s_source_tickets,0,sizeof s_source_tickets);s_prepared=s_selection_dirty=0;s_prepared_image[0]=0;++s_revision;
+    memset(s_source_tickets,0,sizeof s_source_tickets);s_prepared=s_selection_dirty=0;s_prepared_host=0;s_prepared_image[0]=0;++s_revision;
     memset(s3_pack_paths,0,sizeof s3_pack_paths);s3_stage_pack_path[0]=0;
     snprintf(s_settings,sizeof s_settings,"%s",settings?settings:"settings.ini");
     char *a=strrchr(s_settings,'/'),*b=strrchr(s_settings,'\\');
@@ -137,6 +138,7 @@ void s3_stage_pack_load(const char *settings)
     /* Older settings retained an unmodified runtime copy of MeGaMix rather
      * than its archive path. That owned image remains a valid original input. */
     if(!*s_rom_source[2] && *s3_megamix_rom_path)read_path(s_rom_source[2],s3_megamix_rom_path);
+    s3_themes_offer_cd_source(s_cd_disc_path);
     s3_pack_refresh();
 }
 const char *s3_stage_pack_state_reason(void)
@@ -382,13 +384,18 @@ static unsigned long long source_ticket(unsigned kind,const char *source,const c
     if(inputs) {unsigned long long dependency=inputs_revision(inputs);if(!dependency)return 0;media=mix_revision(media,dependency);}
     return mix_revision(mix_revision(mix_revision(1469598103934665603ull,kind),media),host)^tool;
 }
-static unsigned long long preparation_revision(void *c)
+static unsigned long long stage_revision(void)
 {
-    (void)c;unsigned long long hash=mix_revision(1469598103934665603ull,s_revision);
+    unsigned long long hash=mix_revision(1469598103934665603ull,s_revision);
     for(int i=0;i<3;i++)hash=mix_revision(hash,s3_import_source_revision(s_rom_source[i]));
     hash=mix_revision(hash,s3_import_source_revision(s_cd_disc_path));
     hash=mix_revision(hash,inputs_revision(&s_cd_inputs));
     hash=mix_revision(hash,s3_import_tool_revision());
+    return hash;
+}
+static unsigned long long preparation_revision(void *c)
+{
+    (void)c;unsigned long long hash=stage_revision();
     if(base && base->preparation_revision)hash=mix_revision(hash,base->preparation_revision(base->ctx));
     return hash;
 }
@@ -468,15 +475,17 @@ static void publish_selection(const CampaignSelection *next)
     memcpy(s_rom_source,next->sources,sizeof s_rom_source);
     memcpy(s_source_tickets,next->tickets,sizeof s_source_tickets);s_cd_inputs=next->inputs;
     COPY(s_cd_disc_path,next->disc);COPY(s3_megamix_rom_path,next->megamix);
+    s3_themes_offer_cd_source(s_cd_disc_path);
     COPY(s3_cd_audio_path,next->music);s_cd_data_only=next->data_only;
     s_music_checked=0;s3_pack_refresh();
 }
-static int commit_with_progress(void *c,const char *image,int (*report)(void *,float,const char *),void *user)
+static int prepare_impl(void *c,const char *image,int (*report)(void *,float,const char *),void *user)
 {
     (void)c;s_error[0]=0;
     if(!image || !*image){COPY(s_error,"Select your original Sonic 3 & Knuckles cartridge first.");return 0;}
+    s3_themes_offer_cd_source(s_cd_disc_path);
     PreparationProgress progress={report,NULL,user,0,1,0};
-    unsigned long long revision=preparation_revision(NULL),tool=s3_import_tool_revision();
+    unsigned long long revision=stage_revision(),tool=s3_import_tool_revision();
     unsigned long long host=s3_import_source_revision(image);
     CampaignSelection next;read_selection(&next);
     if(!report_preparation(&progress,-1,"Preparing your selected games..."))goto cancelled;
@@ -515,43 +524,65 @@ static int commit_with_progress(void *c,const char *image,int (*report)(void *,f
         if(!report_preparation(&progress,count?(float)done/count:1,"Preparing your selected games..."))goto cancelled;
     }
     unsigned long long cd_ticket=source_ticket(4,next.disc,image,tool,&next.inputs);
-    if(revision!=preparation_revision(NULL) || host!=s3_import_source_revision(image)){COPY(s_error,"The selected game image changed during preparation. Choose Play to try again.");return 0;}
-    /* Always call the full outer base commit. An inherited progress pointer
-     * could otherwise skip its theme/sound/graphics validation and settings. */
-    /* Conflict checks must see the pending campaigns even when their old
-     * data was unavailable. The worker owns provider access; restore this
-     * temporary capability before any failure can become visible. */
-    int previous_enabled=s3_stage_pack_enabled;
-    s3_stage_pack_enabled=count!=0;
-    int base_ok=!base || !base->commit || base->commit(base->ctx,image);
-    s3_stage_pack_enabled=previous_enabled;
-    if(!base_ok)return 0;
+    if(revision!=stage_revision() || host!=s3_import_source_revision(image)){COPY(s_error,"The selected game image changed during preparation. Choose Play to try again.");return 0;}
+    /* Only media work is delegated. Common settings and diagnostics belong
+     * to the ordinary commit after the shared worker has joined. */
+    s3_themes_offer_cd_source(next.disc);
+#ifdef RECOMP_LAUNCHER_HAS_PREPARE_ONLY_MODS
+    if(base && base->prepare_with_progress &&
+       !base->prepare_with_progress(base->ctx,image,report,user))return 0;
+#else
+    if(!s3_themes_prepare(import_progress,&progress))return 0;
+#endif
     if(!report_preparation(&progress,1,"Ready"))goto cancelled;
-    if(revision!=preparation_revision(NULL) || host!=s3_import_source_revision(image) ||
+    if(revision!=stage_revision() || host!=s3_import_source_revision(image) ||
        (!genesis_replay_playing() && s3_pack_requested[3] &&
         cd_ticket!=source_ticket(4,next.disc,image,s3_import_tool_revision(),&next.inputs))) {
         COPY(s_error,"The selected game image changed during preparation. Your previous selection is unchanged.");return 0;
     }
     if((s_selection_dirty || !selection_unchanged(&next)) && !save_selection(&next))return 0;
     publish_selection(&next);
-    s_prepared=1;s_prepared_revision=revision;
+    s_prepared=1;s_prepared_revision=preparation_revision(NULL);s_prepared_host=host;
     COPY(s_prepared_image,image);s_prepared_outputs=selected_outputs();return 1;
 cancelled:COPY(s_error,"Preparation canceled. Your previous selection is unchanged.");return 0;
 }
+static int s_prepare_worker_used;
+static int prepare_with_progress(void *c,const char *image,int (*report)(void *,float,const char *),void *user)
+{
+    s_prepare_worker_used=1;
+    return prepare_impl(c,image,report,user);
+}
+static int try_commit(void *c,const char *image);
 static int commit(void *c,const char *image)
-{return commit_with_progress(c,image,NULL,NULL);}
+{
+    s_error[0]=0;
+    /* The shared preboot gateway validates the completed media ticket before
+     * calling us. In-session Resume deliberately commits only preferences;
+     * pending media changes are prepared on the next launcher start. */
+    if(!s_prepare_worker_used && try_commit(c,image)!=1 &&
+       !prepare_impl(c,image,NULL,NULL))return 0;
+    int count=0;
+    for(int i=0;i<4;i++)if(s3_pack_requested[i] || (i==2 && (s3_pack_mighty_requested || s3_pack_shadow_requested)))count++;
+    int previous_enabled=s3_stage_pack_enabled;
+    s3_stage_pack_enabled=count!=0;
+    int ok=!base || !base->commit || base->commit(base->ctx,image);
+    s3_stage_pack_enabled=previous_enabled;
+    return ok;
+}
 static int try_commit(void *c,const char *image)
 {
     (void)c;
     if(!s_prepared || !image || strcmp(s_prepared_image,image) ||
+       s_prepared_host!=s3_import_source_revision(image) ||
        s_prepared_revision!=preparation_revision(NULL) || s_prepared_outputs!=selected_outputs())return 0;
-    /* A complete base ticket is required before the combined provider can
-     * claim readiness. The audited offline chain is safe on the shared
-     * exclusive worker, but its file validations must never be skipped. */
-    if(base && base->commit) {
-        if(!base->commit_worker_safe || !base->try_commit || !base->preparation_revision)return 0;
+    /* This ticket proves media readiness only. The shared UI always calls
+     * the full ordinary commit on its own thread before actual Play. */
+#ifdef RECOMP_LAUNCHER_HAS_PREPARE_ONLY_MODS
+    if(base && base->prepare_with_progress) {
+        if(!base->try_commit || !base->preparation_revision)return 0;
         return base->try_commit(base->ctx,image);
     }
+#endif
     return 1;
 }
 static int commit_netplay(void *c,const char *image)
@@ -601,10 +632,13 @@ const RecompLauncherCModProvider *s3_stage_pack_mods(const RecompLauncherCModPro
     p.feature_resource_import=resource_import;
     p.commit=commit;p.commit_netplay=commit_netplay;p.last_error=last_error;
     p.try_commit=try_commit;p.preparation_revision=preparation_revision;
-    /* The shared worker excludes provider access and gameplay. Every commit
-     * in this title's offline chain performs config/file work only; no SDL,
-     * GL or window operation is delegated through this explicit opt-in. */
-    p.commit_with_progress=commit_with_progress;p.commit_worker_safe=1;return &p;
+    /* Preparation owns derived files only. Settings, controller-map reloads
+     * and diagnostic capture changes stay in the UI-thread ordinary commit. */
+    p.commit_with_progress=NULL;p.commit_worker_safe=0;
+#ifdef RECOMP_LAUNCHER_HAS_PREPARE_ONLY_MODS
+    p.prepare_with_progress=prepare_with_progress;
+#endif
+    return &p;
 }
 #else
 const struct RecompLauncherCModProvider *s3_stage_pack_mods(const struct RecompLauncherCModProvider *base) { return base; }
