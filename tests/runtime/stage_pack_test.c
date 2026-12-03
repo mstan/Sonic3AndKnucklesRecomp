@@ -7,6 +7,8 @@
 static const char *ids[]={"sonic3.sonic1-stages","sonic3.sonic2-stages","sonic3.megamix","sonic3.sonic-cd","sonic3.mighty","sonic3.shadow"};
 static int replay_playing;
 int genesis_replay_playing(void) { return replay_playing; }
+/* The music provider is not linked here; the campaign only offers it a disc. */
+void s3_themes_offer_cd_source(const char *path) { (void)path; }
 static void import_progress(void *ctx,float pct,const char *message)
 { (void)ctx;printf("import %.2f %s\n",pct,message);fflush(stdout); }
 static void hud_decode_test(void)

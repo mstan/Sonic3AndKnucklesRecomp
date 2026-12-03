@@ -34,7 +34,7 @@ static void player_reset(void);
 static int player_bind(uint32_t *used,size_t capacity);
 static void player_overlay(int line,uint32_t *out,int width);
 #endif
-int s3_sound_prototype_selected(void){return prototype_selected;}
+int s3_sound_prototype_selected(void){return prototype_selected && s3_sound_available();}
 int s3_sound_prototype_active(void){return prototype_active;}
 int s3_sound_prototype_verified(void){return prototype_verified||s3_donor_verified(S3_DONOR_PROTO);}
 const char *s3_sound_prototype_path(void){return *prototype_path?prototype_path:s3_donor_verified(S3_DONOR_PROTO)?s3_donor_path(S3_DONOR_PROTO):prototype_path;}
@@ -70,7 +70,7 @@ int s3_sound_prototype_select(int on)
     if(on){uint8_t *rom=prototype_rom(s3_sound_prototype_path());prototype_verified=rom!=NULL;if(!rom)return 0;free(rom);}
     prototype_selected=on!=0;*error=0;return 1;
 }
-int s3_sound_selected(void){return selected;}
+int s3_sound_selected(void){return selected && s3_sound_available();}
 int s3_sound_active(void){return active;}
 const char *s3_sound_error(void){return error;}
 int s3_sound_available(void){
@@ -123,15 +123,20 @@ void s3_sound_load(const char *path,const char *mode)
 }
 int s3_sound_commit(void)
 {
-    if(!s3_sound_select(selected))return 0;
-    if(!s3_sound_prototype_select(prototype_selected))return 0;
+    /* Keep saved optional-driver choices parked when this build uses native
+     * Z80. They must neither activate nor prevent the ordinary game launch. */
+    if(s3_sound_available()) {
+        if(!s3_sound_select(selected))return 0;
+        if(!s3_sound_prototype_select(prototype_selected))return 0;
+    }
     char text[1200];int n=snprintf(text,sizeof text,"[sound_driver]\nenabled=%d\nprototype_music=%d\nprototype_rom=%s\n",selected,prototype_selected,s3_sound_prototype_path());
     if(!genesis_atomic_file_store(settings_file,text,(size_t)n)){snprintf(error,sizeof error,"Unable to save sound settings");return 0;}return s3_themes_save();
 }
-int s3_sound_netplay_allowed(void){return !(selected || active);}
+int s3_sound_netplay_allowed(void){return !s3_sound_available() || !(selected || active);}
 void s3_sound_post_reset(void)
 {
     if(bound)return;
+    if(!s3_sound_available()){active=prototype_active=0;bound=1;return;}
     if(selected && !s3_sound_select(1)){fprintf(stderr,"[sound-driver] %s\n",error);exit(1);}
     if(prototype_selected && !selected){fprintf(stderr,"[sound-driver] Prototype soundtrack requires Clone Driver\n");exit(1);}
     active=selected;prototype_active=prototype_selected;bound=1;if(!active)return;
@@ -356,8 +361,8 @@ int s3_sound_dispatch_miss(uint32_t pc)
 }
 void s3_sound_state(struct S3StateIO *io)
 {
-    uint8_t identity[72]={'S','3','S','D',6,0,0,0},incoming[72];identity[5]=(uint8_t)(bound?active:selected);
-    identity[6]=(uint8_t)(bound?prototype_active:prototype_selected);
+    uint8_t identity[72]={'S','3','S','D',6,0,0,0},incoming[72];identity[5]=(uint8_t)(bound?active:s3_sound_selected());
+    identity[6]=(uint8_t)(bound?prototype_active:s3_sound_prototype_selected());
 #ifdef S3_CLONE_DRIVER
     if(identity[5])for(unsigned i=0;i<32;i++){
         unsigned a=S3_CLONE_SHA256[i*2],b=S3_CLONE_SHA256[i*2+1];
@@ -405,5 +410,5 @@ void s3_sound_command(int id,const char *json)
     (void)json;
 #endif
     unsigned cd_active,cd_theme;uint64_t cd_position;s3_cd_theme_debug(&cd_active,&cd_theme,&cd_position);
-    char response[384];snprintf(response,sizeof response,"{\"id\":%d,\"ok\":true,\"selected\":%d,\"active\":%d,\"initialised\":%u,\"pending\":[%u,%u,%u],\"cd\":{\"active\":%u,\"theme\":%u,\"position_q32\":%llu}}",id,selected,active,initialised,pending[0],pending[1],pending[2],cd_active,cd_theme,(unsigned long long)cd_position);cmd_send_response(response);
+    char response[384];snprintf(response,sizeof response,"{\"id\":%d,\"ok\":true,\"selected\":%d,\"active\":%d,\"initialised\":%u,\"pending\":[%u,%u,%u],\"cd\":{\"active\":%u,\"theme\":%u,\"position_q32\":%llu}}",id,s3_sound_selected(),active,initialised,pending[0],pending[1],pending[2],cd_active,cd_theme,(unsigned long long)cd_position);cmd_send_response(response);
 }

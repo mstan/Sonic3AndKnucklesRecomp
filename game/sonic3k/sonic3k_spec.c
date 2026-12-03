@@ -60,7 +60,7 @@ static void s3k_call_entry_point(void) { s3_sound_post_reset(); s3_restoration_p
 static void s3k_call_vblank(void)      { s3_sound_vblank(); s3_video_vblank(); s3_army_vblank(); recomp_call_addr(0x000584u); s3_sound_player_frame(genesis_sim_pad(0)); if (tri_bank_loaded()) tri_obj_vblank(); }
 static void s3k_load_settings(const char *path) { s3_mods_load(path, "sonic3k"); s3_gameplay_load(path,"sonic3k"); s3_sound_load(path,"sonic3k"); s3_restoration_settings(path,"sonic3k"); s3_stage_pack_load(path); }
 static const struct RecompLauncherCModProvider *s3k_mods(const struct RecompLauncherCModProvider *base)
-{ return s3_sound_mods(s3_restoration_mods(s3_stage_pack_mods(s3_gameplay_mods(s3_mods(base))))); }
+{ return s3_stage_pack_mods(s3_sound_mods(s3_restoration_mods(s3_gameplay_mods(s3_mods(base))))); }
 static int s3k_netplay_allowed(void) { return s3_sound_netplay_allowed() && s3_restoration_netplay_allowed() && !s3_stage_pack_enabled && s3_mods_netplay_allowed() && s3_gameplay_netplay_allowed(); }
 static void s3k_call_hblank(void)      { recomp_call_addr(0x000D0Cu); }
 

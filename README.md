@@ -4,12 +4,6 @@ Play **Sonic 3 & Knuckles** on your PC, with Sonic, Tails and Knuckles.
 Optional mods bring in more adventures and let Mighty and Shadow join the fun.
 Separate versions of **Sonic 3** and **Sonic & Knuckles** are also available.
 
-The **Sound** section of Mods has optional dropdowns for 1-UP, Game Over,
-Continue, Act Clear and Invincibility themes. Choose individual cartridge or
-US Sonic CD variants using your own media; matching ROMs are verified and
-shared automatically. See [Event music](docs/EVENT_MUSIC.md) for the choices
-and supported donor inputs.
-
 ## Download and play
 
 1. Download your game's package from [Releases](https://github.com/mstan/Sonic3AndKnucklesRecomp/releases).
@@ -29,7 +23,7 @@ Mods offers separate, off-by-default options for unused Competition course
 cards, the Mushroom Valley name, original zone order, prototype music,
 prototype palettes, early badnik art and prototype backgrounds. Original zone
 order places Flying Battery before IceCap. These options apply to supported
-original campaigns; imported campaigns retain their own content.
+original campaigns; additional campaigns retain their own content.
 
 Gameplay options also offer **All emeralds in No Save**, disabled by default.
 It grants seven Chaos Emeralds in the standalone games and all fourteen
@@ -78,9 +72,9 @@ local play in Sonic 3, Sonic & Knuckles and the combined game:
   emerald and 50-ring requirements apply. Ordinary shield actions remain
   available without Up; Mighty and Shadow keep their own controls.
 - **Sonic 1 checkpoint bonus stages**, in the combined game, adds entry stars
-  above activated imported Sonic 1 checkpoints when you have at least 20 rings.
+  above activated Sonic 1 campaign checkpoints when you have at least 20 rings.
   Jump into the stars to visit a native bonus stage and return to the checkpoint.
-- **Tails giant-ring follow**, in imported Sonic 1 acts, lets a nearby companion
+- **Tails giant-ring follow**, in additional Sonic 1 acts, lets a nearby companion
   run and jump after you into the end-of-act ring. He enters when he reaches it;
   distant or missing companions keep normal behavior.
 
@@ -90,7 +84,7 @@ local play in Sonic 3, Sonic & Knuckles and the combined game:
 
 The combined campaign brings together **46 zones**, including the final boss
 areas. These are actual **Sonic3KRecomp** captures, mixing Sonic, Tails,
-Knuckles, Mighty and Shadow, including their Tails pairings. Imported stages
+Knuckles, Mighty and Shadow, including their Tails pairings. Additional stages
 use S3K movement and abilities. Extra campaigns and characters are experimental
 and require your own supported game inputs.
 
@@ -183,34 +177,24 @@ checkbox, and all are **experimental** and off by default.
 Enable whichever campaigns you want. They play in this order:
 **Sonic 1 → Sonic 2 → Sonic CD → Sonic 3 & Knuckles → Megamix**.
 You can enable Mighty or Shadow without enabling Megamix stages. Selecting
-the Megamix files once fills them in for all three options.
+the MeGaMix cartridge once serves all three options.
 
-For **Sonic CD**, select your disc under the mod's **Files** and wait for the
-import to finish before pressing PLAY. **No Sega CD BIOS is needed for this
-mod.** It uses Sonic 3 & Knuckles' characters and abilities. For the original
+For **Sonic CD**, select your disc under the mod's **Files**. The game prepares
+its stages and music automatically and shows progress. **No Sega CD BIOS is
+needed for this mod.** It uses Sonic 3 & Knuckles' characters and abilities. For the original
 Sonic CD experience, see [SonicCDRecomp](https://github.com/mstan/SonicCDRecomp).
 
-**v0.7.0 and later:** under a mod's **Files**, select your
-Sonic 1, Sonic 2 or Megamix ROM, or a ZIP containing that ROM. The bundled
-offline importer verifies it, prepares a private cached campaign and fills in
-the resources automatically. Each campaign needs only its own cartridge and
-your selected S3K ROM. A Megamix import also prepares Mighty and Shadow;
-their checkboxes stay independent. Wait for completion, then select **PLAY**.
-No Python or Pillow installation is needed with the complete package. Failed imports retain your previous resources and native progress.
+Under each mod's **Files**, select its original cartridge, ROM ZIP or supported
+disc image. The game prepares the additional stages or characters automatically
+before Play and shows progress. If an update needs new data, it uses the remembered
+original image again. Original files, selected options and saved progress remain
+unchanged. Valid prepared stages remain playable if an original is unavailable.
+If new preparation is needed, select the original's current location.
 
-The bundled importer also handles Sonic CD **CUE/BIN**, **ISO**, raw data
-**BIN/IMG** and verified **.sgcd** images, directly or inside a **ZIP**.
-Keep the CUE and its referenced tracks together to retain CD audio. Data-only
-ISO/BIN images provide stages, embedded Past music and voices; Present/Future
-CD audio requires the audio tracks. The importer reports missing CD audio and
-retains previously verified music when available.
-
-**Published v0.6.4:** cartridge stage packs still need to be prepared before use.
-Follow the
-[Sonic 1/2 setup guide](docs/STAGE_PACKS.md#build-your-stage-bank),
-[Megamix setup guide](docs/MEGAMIX_STAGE_PACK.md#enable-and-convert), or
-[Sonic CD setup guide](docs/SONIC_CD.md#convert-your-owned-disc).
-Its CD import also needs Python and Pillow, as explained in its guide.
+See the [additional-campaign guide](docs/STAGE_PACKS.md),
+[MeGaMix guide](docs/MEGAMIX_STAGE_PACK.md) and [Sonic CD guide](docs/SONIC_CD.md)
+for supported inputs and controls. A full Sonic CD image includes its original
+audio tracks; a data-only image cannot supply missing CD audio.
 
 ## Make it your own
 
@@ -240,52 +224,9 @@ with your game version, enabled mods and a screenshot if possible.
 Want to build or contribute? The engine owns the
 [build and packaging guide](https://github.com/mstan/segagenesisrecomp/blob/master/docs/BUILDING.md).
 
-## Build from source
+## Building and contributing
 
-Clone recursively, then use the shared engine command. Install CMake 3.24+,
-Python 3.11+, Git, Ninja, SDL2 development files and a C/C++ toolchain. Windows
-uses MinGW GCC/G++; Linux uses Clang or GCC with OpenGL development packages;
-macOS uses Apple Clang.
-
-```sh
-git clone --recursive https://github.com/mstan/Sonic3AndKnucklesRecomp.git
-cd Sonic3AndKnucklesRecomp
-python segagenesisrecomp/tools/build_title.py --title . --program Sonic3KRecomp --rom "/path/to/original/sonic3k.bin" --build-dir ../build/sonic3k
-```
-
-Open `../build/sonic3k/bin/Sonic3KRecomp` (`.exe` on Windows), select your ROM,
-then choose **PLAY**. This is an incremental quick build with native execution
-and counted interpreter fallbacks. The engine reads the original ROM without
-changing it; generated code stays in the build directory.
-
-`--program` selects a target declared in `title.json`: `Sonic3Recomp`,
-`Sonic3KRecomp`, or `SonicAndKnucklesRecomp`. To build all three, omit that
-selection and supply their original ROMs in manifest order:
-
-```sh
-python segagenesisrecomp/tools/build_title.py --title . --rom "/path/to/original/sonic3.bin" --rom "/path/to/original/sonic3k.bin" --rom "/path/to/original/sandk.bin" --build-dir ../build/sonic3-family
-```
-
-### Optimized release packages
-
-Use clean default-branch source and the committed engine and UI pins. Build the
-selected program with `--profile release`, then use the shared packager:
-
-```sh
-python segagenesisrecomp/tools/build_title.py --title . --program Sonic3KRecomp --rom "/path/to/original/sonic3k.bin" --build-dir ../build/sonic3k-release --profile release
-python segagenesisrecomp/tools/package_title.py --title title.json --build-dir ../build/sonic3k-release --program Sonic3KRecomp --platform windows --output ../packages/Sonic3KRecomp-windows-x64.zip
-```
-
-On a Linux build host, use `--platform linux --format appimage` and an
-`.AppImage` output name. Each AppImage contains one selected program.
-The packager refuses quick and LLE trees, includes the declared source-built
-converter and validator, and excludes the original game images.
-
-Build hosts install the engine's
-[release requirements](https://github.com/mstan/segagenesisrecomp/blob/master/tools/release/requirements.txt).
-Use `--tools-python /path/to/build-python` when the converter dependencies are
-installed in a separate interpreter. Release players do not need Python or
-a compiler. Packaging creates an archive; publishing is a separate step.
+Contributor build instructions are in [BUILDING.md](docs/BUILDING.md).
 
 ## Credits and license
 

@@ -11,6 +11,7 @@
 
 S3ThemeSelection s3_themes[S3_MUSIC_COUNT];
 static uint64_t cd_available;
+static int cd_preparation_failed;
 static int group_on[S3_MUSIC_GROUPS]={1,1,1};
 /* Data Select moved from the campaign to Shared. Retain its saved campaign
  * switch until the player deliberately changes the Shared section. */
@@ -69,13 +70,112 @@ static const char *const hashes[]={
 static const size_t sizes[]={0x80000,0x100000,0x100000,0x100000,0x200000,0x200000,0x200000};
 static char file[1200],library_settings[1200],paths[S3_DONOR_COUNT][1024],error[256];
 static int verified[S3_DONOR_COUNT],host_s3,host_combined;
-static char prototype_alias[1024];
+static char prototype_alias[1024],cd_original[1024],cd_offered[1024];
+static char cd_outputs[6][1200];
 static int prototype_from_alias;
 #include "sonic3_custom_music.inc"
 const char *s3_themes_error(void){return error;}
 void s3_themes_clear_error(void){*error=0;}
 const char *s3_donor_path(unsigned d){return d==S3_DONOR_PROTO&&prototype_from_alias?prototype_alias:d<S3_DONOR_COUNT?paths[d]:"";}
 int s3_donor_verified(unsigned d){return d<S3_DONOR_COUNT && verified[d];}
+static void read_cd_original(void)
+{
+    FILE *f=fopen(paths[S3_DONOR_CD_US],"rb");if(!f)return;
+    char line[1400],original[1024]="",outputs[6][1200]={{0}};
+    unsigned lines=0,count=0;int format=0,donor=0,source=0,ok=1;
+    while(fgets(line,sizeof line,f)){
+        if(++lines>24){ok=0;break;}line[strcspn(line,"\r\n")]=0;
+        if(!strcmp(line,"format=1"))format=1;
+        if(!strcmp(line,"donor=cd-us"))donor=1;
+        if(!strncmp(line,"source_path=",12)){
+            const char *path=line+12;
+            if(source++ || !*path || strlen(path)>=sizeof original){ok=0;break;}
+            snprintf(original,sizeof original,"%s",path);
+        }
+        char *value=strchr(line,'=');int recording=0;
+        static const unsigned cd_tracks[]={S3_THEME_OVER,S3_THEME_CLEAR,S3_THEME_INVINCIBLE,
+            S3_MUSIC_BOSS,S3_MUSIC_MINIBOSS,S3_MUSIC_FINAL};
+        if(value)for(unsigned i=0;i<6;i++){
+            const char *id=s3_theme_ids[cd_tracks[i]];size_t length=strlen(id);
+            if((size_t)(value-line)==length+5&&!strncmp(line,id,length)&&!strncmp(line+length,".path",5))recording=1;
+        }
+        if(recording&&count<6){
+            const char *relative=value+1;
+            /* Only retain names within the existing donor cache for cheap
+             * output stamps. The full audio validator checks their hashes. */
+            if(!strncmp(relative,"cd-us-",6)&&!strstr(relative,"..")&&!strchr(relative,'\\')){
+                snprintf(outputs[count],sizeof outputs[count],"%s",paths[S3_DONOR_CD_US]);
+                char *a=strrchr(outputs[count],'/'),*b=strrchr(outputs[count],'\\');if(!a||(b&&b>a))a=b;
+                size_t prefix=a?(size_t)(a-outputs[count])+1:0;
+                if(prefix+strlen(relative)<sizeof outputs[count]){
+                    snprintf(outputs[count]+prefix,sizeof outputs[count]-prefix,"%s",relative);++count;
+                }
+            }
+        }
+    }
+    if(ferror(f))ok=0;fclose(f);
+    /* Keep remembered originals/output names if only disposable metadata went
+     * missing. Legacy manifests still supply output names without a locator. */
+    if(ok&&format&&donor){
+        memcpy(cd_outputs,outputs,sizeof cd_outputs);
+        if(source==1)snprintf(cd_original,sizeof cd_original,"%s",original);
+    }
+}
+void s3_themes_offer_cd_source(const char *path)
+{
+    if(!path || strlen(path)>=sizeof cd_offered || strpbrk(path,"\r\n"))return;
+    snprintf(cd_offered,sizeof cd_offered,"%s",path);
+}
+const char *s3_theme_cd_source(void)
+{
+    if(*cd_original&&s3_import_source_revision(cd_original))return cd_original;
+    if(*cd_offered&&s3_import_source_revision(cd_offered))return cd_offered;
+    return *cd_original?cd_original:cd_offered;
+}
+int s3_theme_cd_source_available(void){return s3_import_source_revision(s3_theme_cd_source())!=0;}
+int s3_theme_cd_preparation_failed(void){return cd_preparation_failed;}
+static unsigned long long music_stamp(unsigned long long hash,unsigned long long value)
+{return (hash^value)*UINT64_C(1099511628211);}
+unsigned long long s3_themes_input_revision(void)
+{
+    unsigned long long hash=UINT64_C(1469598103934665603);
+    for(unsigned g=0;g<S3_MUSIC_GROUPS;g++)hash=music_stamp(hash,(unsigned)group_on[g]);
+    hash=music_stamp(hash,(unsigned)data_group_on);
+    hash=music_stamp(hash,s3_import_tool_revision());
+    for(unsigned t=0;t<S3_MUSIC_COUNT;t++){
+        hash=music_stamp(hash,(unsigned)s3_themes[t].enabled);
+        hash=music_stamp(hash,(unsigned)s3_themes[t].choice);
+        if(s3_music_available(t)&&s3_themes[t].enabled&&s3_theme_donor(t)==S3_DONOR_CD_US)
+            hash=music_stamp(hash,s3_import_source_revision(s3_theme_cd_source()));
+    }
+    return hash;
+}
+unsigned long long s3_themes_media_revision(void)
+{
+    unsigned long long hash=s3_themes_input_revision();
+    int cd=0;
+    for(unsigned t=0;t<S3_MUSIC_COUNT;t++){
+        hash=music_stamp(hash,(unsigned)s3_themes[t].enabled);
+        hash=music_stamp(hash,(unsigned)s3_themes[t].choice);
+        if(!s3_music_available(t)||!s3_themes[t].enabled)continue;
+        if(s3_music_custom(t)){
+            hash=music_stamp(hash,s3_import_source_revision(s3_custom_path(t)));
+            hash=music_stamp(hash,s3_import_source_revision(s3_custom_data(t)));
+        }else{
+            int d=s3_theme_donor(t);
+            if(d>=0&&d<S3_DONOR_COUNT)hash=music_stamp(hash,s3_import_source_revision(s3_donor_path((unsigned)d)));
+            const S3ThemeChoice *choice=s3_theme_choice(t,(unsigned)s3_themes[t].choice);
+            if(!strcmp(choice->id,"s1-s2"))for(unsigned source=S3_DONOR_S1;source<=S3_DONOR_S2;source++)
+                hash=music_stamp(hash,s3_import_source_revision(s3_donor_path(source)));
+            if(d==S3_DONOR_CD_US)cd=1;
+        }
+    }
+    if(cd){
+        hash=music_stamp(hash,s3_import_source_revision(s3_theme_cd_source()));
+        for(unsigned i=0;i<6;i++)hash=music_stamp(hash,s3_import_source_revision(cd_outputs[i]));
+    }
+    return hash;
+}
 int s3_theme_choices(unsigned t){return t<S3_MUSIC_COUNT?(int)counts[rows[t].choices]+(t!=S3_MUSIC_EMERALD):0;}
 const S3ThemeChoice *s3_theme_choice(unsigned t,unsigned c){static const S3ThemeChoice custom={"custom","Custom music",S3_DONOR_CUSTOM};return t>=S3_MUSIC_COUNT?NULL:c==counts[rows[t].choices]&&t!=S3_MUSIC_EMERALD?&custom:c<counts[rows[t].choices]?&choices[rows[t].choices][c]:NULL;}
 unsigned s3_music_group(unsigned t)
@@ -87,7 +187,7 @@ unsigned s3_music_target(unsigned t)
     return (t==S3_MUSIC_CREDITS&&!host_s3)||t==S3_MUSIC_SUPER?0x33:t<S3_MUSIC_COUNT?rows[t].target:0;
 }
 int s3_music_available(unsigned t)
-{return t<S3_MUSIC_COUNT&&((t!=S3_MUSIC_SUPER && t!=S3_MUSIC_MINIBOSS_ALT)||host_s3)&&(!rows[t].group||(rows[t].group==S3_MUSIC_SONIC3?(host_s3||host_combined):!host_s3));}
+{return s3_sound_available()&&t<S3_MUSIC_COUNT&&((t!=S3_MUSIC_SUPER && t!=S3_MUSIC_MINIBOSS_ALT)||host_s3)&&(!rows[t].group||(rows[t].group==S3_MUSIC_SONIC3?(host_s3||host_combined):!host_s3));}
 int s3_music_active(unsigned t)
 {
     return s3_music_available(t) && (t==S3_MUSIC_DATA ? data_group_on : group_on[rows[t].group]) &&
@@ -191,7 +291,7 @@ int s3_theme_enable(unsigned t,int on)
     *error=0;if(t>=S3_MUSIC_COUNT)return 0;
     int d=s3_theme_donor(t);
     if(on && d>=0){size_t n;free(s3_donor_read((unsigned)d,&n));}
-    if(on && !s3_theme_ready(t)){snprintf(error,sizeof error,"Provide the selected theme's ROM first.");return 0;}
+    if(on && !s3_theme_ready(t)){snprintf(error,sizeof error,"Select the original image or music file for this theme first.");return 0;}
     if(on && !s3_sound_select(1)){snprintf(error,sizeof error,"%s",s3_sound_error());return 0;}
     s3_themes[t].enabled=on!=0;if(on){group_on[rows[t].group]=1;if(t==S3_MUSIC_DATA)data_group_on=1;}return 1;
 }
@@ -222,12 +322,14 @@ int s3_music_group_enable(unsigned group,int on)
 {
     *error=0;if(group>=S3_MUSIC_GROUPS)return 0;
     if(!on){group_set(group,0);return 1;}
-    unsigned selected=0, ready=0;int seen[S3_DONOR_COUNT]={0};
+    unsigned selected=0,ready=0;int can_prepare=0,seen[S3_DONOR_COUNT]={0};
     for(unsigned t=0;t<S3_MUSIC_COUNT;t++)if(s3_music_group(t)==group&&s3_music_available(t)&&s3_themes[t].enabled){
         ++selected;int d=s3_theme_donor(t);if(d>=0&&d<S3_DONOR_COUNT&&!seen[d]++){size_t size;free(s3_donor_read((unsigned)d,&size));}
         if(s3_theme_ready(t))++ready;
+        else if(d==S3_DONOR_CD_US&&s3_theme_cd_source_available())can_prepare=1;
     }
     if(!selected){snprintf(error,sizeof error,"Choose a replacement track first.");return 0;}
+    if(!ready&&can_prepare){group_set(group,1);return 1;}
     if(!ready){snprintf(error,sizeof error,"Provide a matching image or music file for a selected track.");return 0;}
     if(!s3_sound_select(1)){snprintf(error,sizeof error,"%s",s3_sound_error());return 0;}
     group_set(group,1);return 1;
@@ -246,7 +348,7 @@ int s3_music_pick(unsigned t,const char *id)
 }
 void s3_themes_load(const char *settings,const char *mode)
 {
-    memset(s3_themes,0,sizeof s3_themes);memset(verified,0,sizeof verified);cd_available=0;*error=0;*prototype_alias=0;prototype_from_alias=0;
+    memset(s3_themes,0,sizeof s3_themes);memset(verified,0,sizeof verified);memset(cd_outputs,0,sizeof cd_outputs);cd_available=0;cd_preparation_failed=0;*error=0;*prototype_alias=*cd_original=*cd_offered=0;prototype_from_alias=0;
     for(unsigned g=0;g<S3_MUSIC_GROUPS;g++)group_on[g]=1;
     data_group_on=1;
     host_s3=!strcmp(mode,"sonic3");host_combined=!strcmp(mode,"sonic3k");
@@ -270,6 +372,7 @@ void s3_themes_load(const char *settings,const char *mode)
         snprintf(paths[d],sizeof paths[d],"%.*ssonic-sound-donors/%s.%s",(int)prefix,library_settings,s3_donor_ids[d],d<S3_ROM_DONOR_COUNT?"bin":"ini");
         size_t n;free(s3_donor_read(d,&n));
     }
+    read_cd_original();
     s3_theme_offer_prototype(s3_sound_prototype_path());
     FILE *f=fopen(file,"rb");if(!f)return;
     char line[256];int invalid_choice[S3_MUSIC_COUNT]={0},data_group_explicit=0;
@@ -307,16 +410,77 @@ int s3_themes_save(void)
     if(!genesis_atomic_file_store(file,text,used)){snprintf(error,sizeof error,"Unable to save sound themes");return 0;}
     return 1;
 }
-int s3_themes_validate(void)
+static void refresh_selected_music(void)
 {
-    *error=0;
-    int groups[S3_MUSIC_GROUPS],data=data_group_on;memcpy(groups,group_on,sizeof groups);
-    for(unsigned t=0;t<S3_MUSIC_COUNT;t++)if(s3_music_active(t)){
-        int ok=s3_theme_enable(t,1);
-        memcpy(group_on,groups,sizeof groups);data_group_on=data;
-        if(!ok)return 0;
+    /* Verify before asking which replacements are active. A missing or older
+     * optional library uses Stock, without changing the saved track/group
+     * choices or preventing the base game from starting. */
+    int seen[S3_DONOR_COUNT]={0};
+    for(unsigned t=0;t<S3_MUSIC_COUNT;t++)if(s3_music_available(t)&&s3_themes[t].enabled){
+        if(s3_music_custom(t)){
+            CustomMusic next={0};
+            if(custom_read(custom_music[t].manifest,&next))custom_music[t]=next;
+            else custom_music[t].ready=0;
+        }else{
+            const S3ThemeChoice *choice=s3_theme_choice(t,(unsigned)s3_themes[t].choice);
+            int d=choice->donor;
+            if(!strcmp(choice->id,"s1-s2")){
+                for(unsigned source=S3_DONOR_S1;source<=S3_DONOR_S2;source++)if(!seen[source]++){
+                    size_t size;free(s3_donor_read(source,&size));
+                }
+            }else if(d>=0&&d<S3_DONOR_COUNT&&!host_has(d)&&!seen[d]++){
+                size_t size;free(s3_donor_read((unsigned)d,&size));
+            }
+        }
+    }
+}
+int s3_themes_prepare(void (*progress)(void *,float,const char *),void *user)
+{
+    *error=0;cd_preparation_failed=0;if(!s3_sound_available())return 1;
+    read_cd_original();refresh_selected_music();
+    int needed=0;
+    for(unsigned t=0;t<S3_MUSIC_COUNT;t++)if(s3_music_available(t)&&s3_themes[t].enabled&&
+       (t==S3_MUSIC_DATA?data_group_on:group_on[rows[t].group])&&
+       s3_theme_donor(t)==S3_DONOR_CD_US&&!s3_theme_ready(t))needed=1;
+    if(!needed){*error=0;return 1;}
+    const char *source=s3_theme_cd_source();
+    /* The original can be offline after installation. Keep Stock and the raw
+     * saved choice when both remembered original locations are unavailable. */
+    if(!s3_import_source_revision(source)){*error=0;return 1;}
+    char imported[1024],original[1024];snprintf(original,sizeof original,"%s",source);
+    unsigned long long revision=s3_import_source_revision(original);
+    if(!s3_sound_donor_import(original,s3_donor_ids[S3_DONOR_CD_US],library_settings,
+                              imported,error,sizeof error,progress,user)){
+        /* A CUE may still exist after its audio files went offline, or a
+         * remembered campaign image may contain data only. Optional music
+         * must not block the base game. Recheck any surviving recordings and
+         * keep unready choices on Stock without changing the raw settings.
+         * The provider wrapper separately propagates cooperative cancel. */
+        size_t size;free(s3_donor_read(S3_DONOR_CD_US,&size));
+        cd_preparation_failed=1;*error=0;return 1;
+    }
+    if(revision!=s3_import_source_revision(original)){
+        cd_available=0;verified[S3_DONOR_CD_US]=0;
+        cd_preparation_failed=1;*error=0;return 1;
+    }
+    size_t size;free(s3_donor_read(S3_DONOR_CD_US,&size));read_cd_original();
+    for(unsigned t=0;t<S3_MUSIC_COUNT;t++)if(s3_music_available(t)&&s3_themes[t].enabled&&
+       (t==S3_MUSIC_DATA?data_group_on:group_on[rows[t].group])&&
+       s3_theme_donor(t)==S3_DONOR_CD_US&&!s3_theme_ready(t)){
+        cd_preparation_failed=1;*error=0;return 1;
     }
     return 1;
+}
+int s3_themes_validate(void)
+{
+    *error=0;if(!s3_sound_available())return 1;
+    /* The preparation worker validated/derived optional music already. This
+     * UI-thread commit only applies effective ready selections; it never
+     * starts a converter or asks for a remembered original again. */
+    if(s3_themes_enabled()&&!s3_sound_select(1)){
+        snprintf(error,sizeof error,"%s",s3_sound_error());return 0;
+    }
+    *error=0;return 1;
 }
 int s3_theme_import(unsigned t,const char *path,void (*progress)(void *,float,const char *),void *user)
 {
@@ -335,6 +499,7 @@ int s3_theme_import(unsigned t,const char *path,void (*progress)(void *,float,co
     /* The helper identifies by digest; never adopt its path without verifying
      * the canonical donor again in the game. Other choices see it at once. */
     for(unsigned d=0;d<S3_DONOR_COUNT;d++){size_t size;free(s3_donor_read(d,&size));}
+    read_cd_original();
     if(!s3_theme_ready(t)){snprintf(error,sizeof error,"This ROM belongs to another theme choice. Select %s.",s3_donor_names[expected]);return 0;}
     s3_themes[t].enabled=1;
     if(!s3_music_group_enable(s3_music_group(t),1))*error=0;

@@ -81,7 +81,8 @@
         "@engine@/external/m68k-recomp-core/runtime",
         "@build@/@prefix@-kos-native",
         "@build@/generated/scd-background",
-        "@engine@/components"
+        "@engine@/components",
+        "@build@/@prefix@-campaign-identity"
       ],
       "libraries": [
         "sonic3_vgm_music"
@@ -158,6 +159,36 @@
           ],
           "tools": [
             "M68kStepRecomp"
+          ]
+        },
+        {
+          "outputs": [
+            "@build@/@prefix@-campaign-identity/sonic3_campaign_fingerprint.h"
+          ],
+          "command": [
+            "@python@",
+            "-B",
+            "@title@/tools/import_campaign.py",
+            "--fingerprint-header",
+            "@build@/@prefix@-campaign-identity/sonic3_campaign_fingerprint.h",
+            "--fingerprint-engine",
+            "@engine@"
+          ],
+          "dependencies": [
+            "tools/import_campaign.py",
+            "tools/build_stage_pack.py",
+            "tools/build_megamix_pack.py",
+            "tools/split_campaign_packs.py",
+            "tools/import_sonic_cd.py",
+            "tools/build_sonic_cd_pack.py",
+            "tools/import_sound_donor.py",
+            "tools/import_cd_sound_donor.py",
+            "tools/import_custom_music.py",
+            "tools/custom_smps.py",
+            "tools/custom_vgm.py",
+            "@engine@/tools/segacd/disc_image.py",
+            "@engine@/tools/segacd/owned_media.py",
+            "@engine@/tools/segacd/sgcd_owned_extract.py"
           ]
         }
       ],
@@ -523,7 +554,8 @@
         "@engine@/external/m68k-recomp-core/runtime",
         "@build@/@prefix@-kos-native",
         "@build@/generated/scd-background",
-        "@engine@/components"
+        "@engine@/components",
+        "@build@/@prefix@-campaign-identity"
       ],
       "libraries": [
         "sonic3_vgm_music"
@@ -692,6 +724,36 @@
             "game/trilogy/background-source/src/R8/SCR83C.C",
             "game/trilogy/background-source/src/R8/SCR83D.C",
             "game/trilogy/background-source/src/R8/SCRCHK8.C"
+          ]
+        },
+        {
+          "outputs": [
+            "@build@/@prefix@-campaign-identity/sonic3_campaign_fingerprint.h"
+          ],
+          "command": [
+            "@python@",
+            "-B",
+            "@title@/tools/import_campaign.py",
+            "--fingerprint-header",
+            "@build@/@prefix@-campaign-identity/sonic3_campaign_fingerprint.h",
+            "--fingerprint-engine",
+            "@engine@"
+          ],
+          "dependencies": [
+            "tools/import_campaign.py",
+            "tools/build_stage_pack.py",
+            "tools/build_megamix_pack.py",
+            "tools/split_campaign_packs.py",
+            "tools/import_sonic_cd.py",
+            "tools/build_sonic_cd_pack.py",
+            "tools/import_sound_donor.py",
+            "tools/import_cd_sound_donor.py",
+            "tools/import_custom_music.py",
+            "tools/custom_smps.py",
+            "tools/custom_vgm.py",
+            "@engine@/tools/segacd/disc_image.py",
+            "@engine@/tools/segacd/owned_media.py",
+            "@engine@/tools/segacd/sgcd_owned_extract.py"
           ]
         }
       ],
@@ -968,7 +1030,8 @@
         "@engine@/external/m68k-recomp-core/runtime",
         "@build@/@prefix@-kos-native",
         "@build@/generated/scd-background",
-        "@engine@/components"
+        "@engine@/components",
+        "@build@/@prefix@-campaign-identity"
       ],
       "libraries": [
         "sonic3_vgm_music"
@@ -1044,6 +1107,36 @@
           ],
           "tools": [
             "M68kStepRecomp"
+          ]
+        },
+        {
+          "outputs": [
+            "@build@/@prefix@-campaign-identity/sonic3_campaign_fingerprint.h"
+          ],
+          "command": [
+            "@python@",
+            "-B",
+            "@title@/tools/import_campaign.py",
+            "--fingerprint-header",
+            "@build@/@prefix@-campaign-identity/sonic3_campaign_fingerprint.h",
+            "--fingerprint-engine",
+            "@engine@"
+          ],
+          "dependencies": [
+            "tools/import_campaign.py",
+            "tools/build_stage_pack.py",
+            "tools/build_megamix_pack.py",
+            "tools/split_campaign_packs.py",
+            "tools/import_sonic_cd.py",
+            "tools/build_sonic_cd_pack.py",
+            "tools/import_sound_donor.py",
+            "tools/import_cd_sound_donor.py",
+            "tools/import_custom_music.py",
+            "tools/custom_smps.py",
+            "tools/custom_vgm.py",
+            "@engine@/tools/segacd/disc_image.py",
+            "@engine@/tools/segacd/owned_media.py",
+            "@engine@/tools/segacd/sgcd_owned_extract.py"
           ]
         }
       ],
@@ -1403,14 +1496,6 @@
         ]
       },
       {
-        "source": "docs/SOUND_DRIVER_MODS.md",
-        "destination": "docs/SOUND_DRIVER_MODS.md"
-      },
-      {
-        "source": "docs/EVENT_MUSIC.md",
-        "destination": "docs/EVENT_MUSIC.md"
-      },
-      {
         "source": "docs/STAGE_PACKS.md",
         "destination": "docs/STAGE_PACKS.md",
         "programs": [
@@ -1441,13 +1526,6 @@
       {
         "source": "docs/SONIC_CD.md",
         "destination": "docs/SONIC_CD.md",
-        "programs": [
-          "Sonic3KRecomp"
-        ]
-      },
-      {
-        "source": "docs/SONIC_CD_VALIDATION.md",
-        "destination": "docs/SONIC_CD_VALIDATION.md",
         "programs": [
           "Sonic3KRecomp"
         ]

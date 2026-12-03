@@ -374,6 +374,8 @@ def s2_background_data(rom, sym):
             raise ValueError('Original HTZ cloud-band rate changed')
         at += 2;runs.append(count);adds.append(step)
 
+    if sum(runs) != 48:
+        raise ValueError('Original Hill Top cloud bands do not fill their 48 lines')
     result = (span('SwScrl_RippleData', 66) + span('SwScrl_ARZ_RowHeights', 16) +
               span('SwScrl_CNZ_RowHeights', 10) + span('SwScrl_MCZ_RowHeights', 24) + bytes(rates) +
               span('SwScrl_DEZ_RowHeights', 36) + stars +

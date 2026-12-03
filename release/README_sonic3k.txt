@@ -39,16 +39,15 @@ OPTIONAL CAMPAIGN MODS (EXPERIMENTAL)
 Mods offers six independent switches: Sonic 1 stages, Sonic 2 stages,
 Sonic CD stages, Megamix stages, Mighty and Shadow. All default off.
 Campaign order: Sonic 1, Sonic 2, Sonic CD, Sonic 3 & Knuckles, Megamix.
-Mighty, Shadow and Megamix stages require your matching Megamix v3 ROM;
-the three controls share the same ROM and converted-content paths.
-Select your supported US Sonic CD disc image directly in Mods; the importer
-prepares its content and optional CD-DA music. See docs/SONIC_CD.md.
-The CD campaign has 70 act/time variants and its own Time Stone progress.
-See docs/STAGE_PACKS.md, MEGAMIX_STAGE_PACK.md and SHADOW_CHARACTER.md for
-other conversions and character controls. No ROM, BIOS or bank is included.
-Rebuild/reimport existing Sonic 1 packs with this release's tools to apply the
-Marble Zone window and Spring Yard scenery color fixes. Native saves remain
-compatible; keep the .srm.campaign companion with the save.
+Mighty, Shadow and Megamix stages use your original MeGaMix v3 cartridge;
+select it once for all three options. Select each other requested original
+cartridge or disc in Mods. The game prepares what it needs automatically
+before Play, with progress shown, and repeats preparation after updates when
+needed. Keep original images available; if one moves, select its new location.
+The CD addition includes 70 act/time variants and its own Time Stone progress.
+See docs/STAGE_PACKS.md, MEGAMIX_STAGE_PACK.md, SHADOW_CHARACTER.md and
+SONIC_CD.md for supported inputs and controls. Original files, selected options
+and native saves are preserved. No game image or BIOS is included.
 Campaign additions adapt Sonic Anthology by sonsegajp
 (https://github.com/sonsegajp/SonicAnthology) and Sonic Megamix by Team Megamix.
 

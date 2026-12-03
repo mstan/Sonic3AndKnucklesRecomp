@@ -19,24 +19,24 @@ int main(int argc,char **argv)
     if(argc!=2)return 2;
     double began=seconds();
     int ok=s3_cd_import("success.cue","fixture-rom.bin",argv[1],content,music,
-                        error,sizeof error,progress,NULL);
+                        NULL,error,sizeof error,progress,NULL);
     if(!ok||!completed||strcmp(content,"fixture-content.pak")||strcmp(music,"fixture-music.pak")) {
         fprintf(stderr,"Success receipt/progress failed: %s\n",ok?"unexpected result":error);return 1;
     }
     if(seconds()-began>=4){fputs("Waited for inherited stdout instead of the importer process.\n",stderr);return 1;}
     ok=s3_cd_import("data-only.iso","fixture-rom.bin",argv[1],content,music,
-                   error,sizeof error,NULL,NULL);
+                   NULL,error,sizeof error,NULL,NULL);
     if(!ok||strcmp(content,"fixture-content.pak")||*music) {
         fprintf(stderr,"Declared data-only receipt failed: %s\n",error);return 1;
     }
     ok=s3_cd_import("incomplete.iso","fixture-rom.bin",argv[1],content,music,
-                   error,sizeof error,NULL,NULL);
-    if(ok||!strstr(error,"incomplete")) {
+                   NULL,error,sizeof error,NULL,NULL);
+    if(ok||*music||!*error) {
         fputs("Undeclared missing music was accepted.\n",stderr);return 1;
     }
     began=seconds();
     ok=s3_cd_import("failure.cue","fixture-rom.bin",argv[1],content,music,
-                     error,sizeof error,NULL,NULL);
+                     NULL,error,sizeof error,NULL,NULL);
     if(ok||*content||*music||!strstr(error,"fixture failure")||seconds()-began>=4) {
         fprintf(stderr,"Child failure/output handling failed: %s\n",error);return 1;
     }

@@ -1478,7 +1478,7 @@ static uint8_t cater_frame(unsigned index)
 {
     uint32_t data = tri_imported_blob(TRI_BLOB_S1_CAT_ANIMATION);
     if (!data || index >= 128) {
-        fputs("[trilogy] Re-import Sonic 1 content for Caterkiller animation data\n", stderr);
+        fputs("[trilogy] Sonic 1 Caterkiller animation data is unavailable\n", stderr);
         exit(1);
     }
     return tri_rd8(data + index);

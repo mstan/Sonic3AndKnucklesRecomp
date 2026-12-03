@@ -44,5 +44,5 @@ tasks.register('stageCampaignNumeral') {
 tasks.matching { it.name == 'stagePublicAssets' }.configureEach {
         dependsOn 'stageCampaignNumeral'
         from(numeralIndices) { into 'content-converter/tools/trilogy/data' }
-        exclude '**/act_3_custom.png'
+        // Keep the canonical PNG as recipe identity metadata; conversion uses IDX.
     }

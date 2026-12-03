@@ -20,7 +20,7 @@ static uint8_t s2_background_byte(unsigned index)
 {
     uint32_t data = tri_imported_blob(TRI_BLOB_S2_RIPPLE);
     if (!data || index >= TRI_S2_BG_BYTES) {
-        fputs("[trilogy] Re-import Sonic 2 content for its background data\n", stderr);
+        fputs("[trilogy] Sonic 2 background data is unavailable\n", stderr);
         exit(1);
     }
     return tri_rd8(data + index);
@@ -287,12 +287,16 @@ static void s2_htz_event(void)
     }
     step *= 4;
 
+    /* The original six cloud bands occupy exactly 48 lines after the 128
+     * mountain lines. Loaded data remains writable, so bound the output
+     * to that window even when a mod changes a band's count. */
     for (int r = 0; r < 6; r++) {                       /* cloud bands, faster towards the bottom */
-        for (int i = 0; i < S2_BG(HTZ_RUNS,r); i++) S2_LINE(l++, (int16_t)(acc >> 16));
+        for (int i = 0; i < S2_BG(HTZ_RUNS,r) && l < 176; i++) S2_LINE(l++, (int16_t)(acc >> 16));
         acc += step * S2_BG(HTZ_ADDS,r);
     }
+    while (l < 176) S2_LINE(l++, (int16_t)(acc >> 16));
     for (int r = 0; r < 3; r++) {
-        for (int i = 0; i < 16; i++) S2_LINE(l++, (int16_t)(acc >> 16));
+        for (int i = 0; i < 16 && l < 224; i++) S2_LINE(l++, (int16_t)(acc >> 16));
         acc += step * 4;
     }
     w16(RAM_Camera_X_pos_BG_copy, 0);
