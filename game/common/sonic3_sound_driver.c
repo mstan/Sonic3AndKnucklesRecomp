@@ -148,7 +148,9 @@ void s3_sound_post_reset(void)
         0x200000;
 #endif
     S3SoundSource frequencies;
-    if(!s3_sound_read_source(g_rom,rom_size,&frequencies,error,sizeof error)){
+    /* The runner verified the original cartridge before making g_rom writable.
+     * The title mode supplies its layout; current image bytes may include mods. */
+    if(!s3_sound_read_loaded_source(g_rom,rom_size,standalone,&frequencies,error,sizeof error)){
         fprintf(stderr,"[sound-driver] %s\n",error);free(bank);exit(1);
     }
     unsigned frequency_base=frequencies.standalone_sonic3?0xA88u:0xAA5u;
@@ -156,8 +158,8 @@ void s3_sound_post_reset(void)
                                      sizeof frequencies.z80-frequency_base)){
         fprintf(stderr,"[sound-driver] Unable to prepare ROM sound frequency tables\n");free(bank);exit(1);
     }
-    if(!s3_sound_build_sequences(g_rom,rom_size,&seq,bank,0x400000,&stats,error,sizeof error) ||
-       !s3_sound_build_pcm(g_rom,rom_size,&pcm,bank,0x400000,&stats.bytes,error,sizeof error)){
+    if(!s3_sound_build_sequences_from_source(g_rom,rom_size,&frequencies,&seq,bank,0x400000,&stats,error,sizeof error) ||
+       !s3_sound_build_pcm_from_source(g_rom,rom_size,&frequencies,&pcm,bank,0x400000,&stats.bytes,error,sizeof error)){
         fprintf(stderr,"[sound-driver] %s\n",error);free(bank);exit(1);
     }
     if(prototype_active){
@@ -183,7 +185,7 @@ void s3_sound_post_reset(void)
             if(s3_custom_kind(t)==S3_CUSTOM_SMPS){
                 size_t bytes=0;uint8_t *raw=s3_custom_sequence(t,&bytes);S3SoundSource source;S3SoundCustomInfo info={0};
                 unsigned dest=(stats.bytes+1u)&~1u,cap=0x400000u-dest;if(cap>0x8000)cap=0x8000;
-                ok=raw&&s3_sound_read_source(g_rom,rom_size,&source,error,sizeof error)&&
+                ok=raw&&s3_sound_read_loaded_source(g_rom,rom_size,standalone,&source,error,sizeof error)&&
                     s3_sound_convert_custom(raw,bytes,&source,bank+dest,cap,&info,error,sizeof error);
                 if(ok){uint32_t pointer=0x01400000u|dest;unsigned at=seq.music_index-0x400000+(s3_music_target(t)-1)*4;
                     for(unsigned i=0;i<4;i++)bank[at+i]=(uint8_t)(pointer>>(24-i*8));stats.bytes=dest+info.bytes;}
@@ -211,7 +213,20 @@ void s3_sound_post_reset(void)
             }
         }
         unsigned target=s3_music_target(t);
-        int ok=inputs[donor] && s3_sound_build_track(inputs[donor],sizes[donor],(unsigned)donor,s3_music_source(t,(unsigned)donor),target,&seq,&pcm,s3_clone_program,bank,0x400000,&stats.bytes,&next_sample,&cache,error,sizeof error);
+        int ok=0;
+        if(inputs[donor] && !owned[donor]){
+            /* A native event may borrow either cartridge of the validated
+             * lock-on image. Keep its current modded bytes; imported files
+             * below still take the strict donor-identity path. */
+            S3SoundSource source;
+            int source_s3=inputs[donor]==g_rom?standalone:1;
+            ok=s3_sound_read_loaded_source(inputs[donor],sizes[donor],source_s3,&source,error,sizeof error) &&
+                s3_sound_build_track_from_source(inputs[donor],sizes[donor],&source,(unsigned)donor,
+                    s3_music_source(t,(unsigned)donor),target,&seq,&pcm,s3_clone_program,bank,0x400000,
+                    &stats.bytes,&next_sample,&cache,error,sizeof error);
+        }else if(inputs[donor]){
+            ok=s3_sound_build_track(inputs[donor],sizes[donor],(unsigned)donor,s3_music_source(t,(unsigned)donor),target,&seq,&pcm,s3_clone_program,bank,0x400000,&stats.bytes,&next_sample,&cache,error,sizeof error);
+        }
         if(!ok){
             fprintf(stderr,"[sound-driver] %s: %s\n",s3_theme_names[t],error);
             s3_sound_music_cache_free(&cache);for(unsigned d=0;d<S3_ROM_DONOR_COUNT;d++)free(owned[d]);free(bank);exit(1);

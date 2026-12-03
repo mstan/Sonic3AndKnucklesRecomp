@@ -306,6 +306,7 @@ foreach(_mode sonic3 sonic3k sandk)
         add_test(NAME sound_source_${_mode} COMMAND sonic3_sound_source_test "${_rom}")
         if(S3_CLONE_PROGRAM_DIR)
             add_executable(sound_driver_${_mode}_test runtime/sonic3_sound_driver_test.c
+                "${RUNNER_ROOT}/sound/clone_driver_runtime.c"
                 "${S3_GAME_COMMON}/sonic3_sound_driver.c" "${S3_SOUND_CORE}/sonic3_sound_assets.c"
                 "${S3_SOUND_CORE}/sonic3_sound_sequences.c" "${S3_SOUND_CORE}/sonic3_sound_pcm.c"
                 "${S3_SOUND_CORE}/sonic3_prototype_pcm.c"
