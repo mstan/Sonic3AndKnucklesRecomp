@@ -5,5 +5,15 @@
   "tempo_policy": "host_queue",
   "legacy_psg_period": false,
   "legacy_gloop": false,
-  "abi": "modern"
+  "abi": "modern",
+  "runtime_tables": [
+    {
+      "label": "FMFrequencies",
+      "segments": [{"rom_offset": 168, "words": 256, "byte_order": "little", "cycle_words": 12, "index_bias": -1, "index_mask": 255, "cycle_or_shift": 11}]
+    },
+    {
+      "label": "PSGFrequencies",
+      "segments": [{"rom_offset": 0, "words": 84, "byte_order": "little"}]
+    }
+  ]
 }
