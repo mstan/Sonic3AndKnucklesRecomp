@@ -11,6 +11,28 @@ static uint32_t be32(const uint8_t *p)
 { return ((uint32_t)p[0]<<24)|((uint32_t)p[1]<<16)|((uint32_t)p[2]<<8)|p[3]; }
 static int range(uint32_t p,uint32_t n,uint32_t size)
 { return p>=0x402040u && p-0x400000u<=size && n<=size-(p-0x400000u); }
+static int imported_data(const uint8_t *data,uint32_t size,int content)
+{
+    uint32_t count=be32(data+0x30),table=be32(data+0x20);
+    if(count<56 || count>size/4 || !range(table,count*4,size))return 0;
+    const uint8_t *blobs=data+table-0x400000u;
+    if((!content || content==1 || content==3) && !range(be32(blobs+54*4),128,size))return 0;
+    if(!content || content==2) {
+        if(!range(be32(blobs+55*4),365,size))return 0;
+        uint32_t ss=be32(blobs+49*4);
+        if(!range(ss,59*8,size))return 0;
+        const uint8_t *records=data+ss-0x400000u;
+        for(unsigned i=53;i<59;i++) {
+            uint32_t offset=be32(records+i*8),length=be32(records+i*8+4);
+            if(offset<59*8 || offset>size || ss-0x400000u>size-offset ||
+               !range(ss+offset,length,size))return 0;
+            if(i==58) {if(length!=8)return 0;}
+            else if(length<2 || !data[ss+offset-0x400000u] ||
+                    data[ss+offset-0x400000u]>length-1)return 0;
+        }
+    }
+    return 1;
+}
 static uint32_t crc32(const uint8_t *p, size_t n)
 {
     uint32_t c = ~0u;
@@ -118,8 +140,16 @@ int s3_pack_validate(const char *path, int content, char *error, unsigned capaci
         be32(footer+4)!=(uint32_t)size-12 || crc32(data,(size_t)size-12)!=be32(footer+8)) goto done;
     /* CPK1 tags an independently installable campaign. Legacy combined
      * banks remain accepted for migration, but never imply another toggle. */
-    if(!memcmp(data+0x28,"CPK1",4) && (data[0x2C]!=content || !content || data[0x2D]!=1 || data[0x2E] || data[0x2F])) {
-        message="This content pack belongs to a different campaign";goto done;
+    if(!memcmp(data+0x28,"CPK1",4)) {
+        if(data[0x2C]!=content || !content) {
+            message="This content pack belongs to a different campaign";goto done;
+        }
+        if(data[0x2D]!=(content==2?3:2) || data[0x2E] || data[0x2F]) {
+            message="Campaign data is outdated; reimport your original cartridge";goto done;
+        }
+    }
+    if(!imported_data(data,(uint32_t)size-12,content)) {
+        message="Campaign data is outdated or incomplete; reimport your original cartridge";goto done;
     }
     /* All 39 acts must be present. This pack is a complete combined campaign. */
     static const uint8_t zones[][2]={{0x20,3},{0x21,4},{0x22,3},{0x23,3},{0x24,3},{0x25,3},

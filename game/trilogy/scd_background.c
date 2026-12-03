@@ -68,6 +68,8 @@ struct ScdBg {
     uint8_t scrb_h_count,scrb_v_count,scrc_h_count,scrz_h_count;
     ushort_union scrflaga,scrflagb,scrflagc,scrflagz;
     short_union scroll_start,waterdirec;
+    uint16_t sine[320];
+    uint8_t wave[256];
 };
 typedef struct BgProfile {
     void (*init)(ScdBg *,int16_t,int16_t);
@@ -76,8 +78,21 @@ typedef struct BgProfile {
 
 #include <scd_background_profiles.inc>
 
-static void input(ScdBg *s,const ScdBgInput *in)
+static int input(ScdBg *s,const ScdBgInput *in)
 {
+    if(!in->sine_data || in->sine_bytes<512)return 0;
+    /* Imported actors already use the main engine's native sine service.
+     * The background profiles consume that same exact table, refreshed
+     * from the writable loaded image instead of compiled retail bytes. */
+    for(unsigned i=0;i<320;i++) {
+        unsigned at=(i&255u)*2u;
+        s->sine[i]=(uint16_t)((unsigned)in->sine_data[at]<<8|in->sine_data[at+1u]);
+    }
+    for(unsigned i=0;i<256;i++) {
+        int32_t value=bg_asr((int16_t)s->sine[(i*2u)&255u],6);
+        if(value>3)value=3;
+        s->wave[i]=(uint8_t)value;
+    }
     s->scra_h_posit.words[bg_hi()]=in->camera_x;
     s->scra_v_posit.words[bg_hi()]=in->camera_y;
     s->scra_hz=in->delta_x;s->scra_vz=in->delta_y;
@@ -88,6 +103,7 @@ static void input(ScdBg *s,const ScdBgInput *in)
     s->enkeino=in->scene;s->waterposi=in->water_y;
     s->scroll_start.bytes[bg_hi()]=(int8_t)in->locked;
     s->lphscrollbuff=s->output;
+    return 1;
 }
 ScdBg *scd_bg_create(void)
 {
@@ -101,12 +117,14 @@ int scd_bg_reset(ScdBg *s,uint16_t stage,const ScdBgInput *in)
     unsigned zone=stage>>8,act=stage&255;
     if(zone<0x40 || zone>0x5b || act>2 || (act==2 && (zone&3)<2))return 0;
     s->profile=(int)(((zone-0x40)>>2)*10+(act<2?act*4:8)+(act<2?(zone&3):(zone&3)-2));
-    input(s,in);profiles[s->profile].init(s,in->camera_x,in->camera_y);return 1;
+    if(!input(s,in)){s->profile=-1;return 0;}
+    profiles[s->profile].init(s,in->camera_x,in->camera_y);return 1;
 }
 int scd_bg_step_wide(ScdBg *s,const ScdBgInput *in,ScdBgOutput *out,int32_t delta_x)
 {
     if(!s || !in || !out || s->profile<0 || s->profile>=70)return 0;
-    input(s,in);s->scra_hz=delta_x;profiles[s->profile].step(s);
+    if(!input(s,in))return 0;
+    s->scra_hz=delta_x;profiles[s->profile].step(s);
     out->y=s->scrb_v_posit.words[bg_hi()];
     for(unsigned i=0;i<224;i++)out->hscroll[i]=s->output[i].words[1-bg_hi()];
     return 1;

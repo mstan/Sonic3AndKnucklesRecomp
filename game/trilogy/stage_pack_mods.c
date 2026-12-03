@@ -126,6 +126,14 @@ const char *s3_stage_pack_sram(void) { return NULL; }
 #if RECOMP_LAUNCHER
 #include "recomp_launcher.h"
 #include "diagnostic_replay.h"
+/* A validator message names developer tools. Show it only for a pack that
+ * exists; a player who has imported nothing sees the import prompt. */
+static int pack_file_present(const char *path)
+{
+    FILE *f=path && *path?fopen(path,"rb"):NULL;
+    if(!f)return 0;
+    fclose(f);return 1;
+}
 #define COPY(dst,src) snprintf(dst,sizeof(dst),"%s",src)
 enum { MOD_COUNT=6 };
 static const char *ids[]={"sonic3.sonic1-stages","sonic3.sonic2-stages","sonic3.megamix","sonic3.sonic-cd","sonic3.mighty","sonic3.shadow"};
@@ -195,7 +203,9 @@ static int resource_get(void *c,const char *p,const char *f,int n,RecompLauncher
         COPY(o->file_description,"Owned cartridge or ROM ZIP");o->import_on_select=1;
         if(!s_checked[i]){s_verified[i]=s3_pack_validate(s3_pack_paths[i],i+1,s_status[i],sizeof s_status[i]);s_checked[i]=1;}
         o->verified=*s_rom_source[i] && s_verified[i];
-        COPY(o->status,o->verified?"Imported campaign is ready":"Select your cartridge to import, or keep an existing content pack");
+        COPY(o->status,o->verified?"Imported campaign is ready":
+             !s_verified[i] && *s_status[i] && pack_file_present(s3_pack_paths[i])?s_status[i]:
+             "Select your cartridge to import, or keep an existing content pack");
         return 1;
     }
     if(i==3 && n==0) {
@@ -205,7 +215,8 @@ static int resource_get(void *c,const char *p,const char *f,int n,RecompLauncher
         COPY(o->file_description,"Sonic CD disc");o->import_on_select=1;
         if(!s_checked[3]){s_verified[3]=s3_pack_validate(s3_pack_paths[3],4,s_status[3],sizeof s_status[3]);s_checked[3]=1;}
         check_music();o->verified=*s_cd_disc_path && s_verified[3];
-        COPY(o->status,o->verified?(s_cd_data_only?(s_music_verified?"Stages ready; existing CDDA music retained":"Stages ready; no CDDA in this data-only image. Present/Future CD music unavailable"):"Imported stages and music are ready"):*s_cd_disc_path?
+        COPY(o->status,o->verified?(s_cd_data_only?(s_music_verified?"Stages ready; existing CDDA music retained":"Stages ready; no CDDA in this data-only image. Present/Future CD music unavailable"):"Imported stages and music are ready"):
+             !s_verified[3] && *s_status[3] && pack_file_present(s3_pack_paths[3])?s_status[3]:*s_cd_disc_path?
              "Imported resources unavailable; select the disc to restore them":"Select your disc to import stages and music");
         return 1;
     }
@@ -225,6 +236,10 @@ static int resource_get(void *c,const char *p,const char *f,int n,RecompLauncher
         COPY(o->description,"Choose your owned Megamix v3 ROM or ROM ZIP. Its stages, Mighty and Shadow are prepared together, with their independent switches preserved. No Sonic 1 or Sonic 2 cartridge is required.");
         COPY(o->path,s3_megamix_rom_path);COPY(o->file_patterns,"*.bin,*.md,*.gen,*.zip");
         COPY(o->file_description,"Sonic Megamix v3 cartridge or ROM ZIP");o->required=1;o->verified=s_rom_verified;o->import_on_select=1;
+        if(s_rom_verified) {
+            if(!s_checked[2]){s_verified[2]=s3_pack_validate(s3_pack_paths[2],3,s_status[2],sizeof s_status[2]);s_checked[2]=1;}
+            if(!s_verified[2] && *s_status[2] && pack_file_present(s3_pack_paths[2])){o->verified=0;COPY(o->status,s_status[2]);return 1;}
+        }
         COPY(o->status,s_rom_status);return 1;
     }
     i=i<4?i:2;COPY(o->id,"stage-bank");COPY(o->label,"Campaign content pack");

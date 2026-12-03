@@ -10,13 +10,26 @@ import zlib
 
 sys.path.insert(0,str(Path(__file__).resolve().parents[2]/'tools'))
 import import_campaign as importer
+from split_campaign_packs import S2_BG_BYTES, split
 from trilogy import owned_rom
 
 def bank_fixture(content):
     data=bytearray(0x2040);data[:6]=b'TRLG\0\1'
+    data[0x28:0x30]=b'CPK1'+bytes((content,3 if content==2 else 2,0,0))
     for i in range(20 if content==2 else 19):
         struct.pack_into('>I',data,0x40+i*0x40,0x402040)
         data[0x40+i*0x40+0x25]=content
+    def add(payload):
+        address=0x400000+len(data);data.extend(payload);return address
+    blobs=[0]*56;table=add(bytes(len(blobs)*4))
+    blobs[54]=add(bytes(128));blobs[55]=add(bytes(S2_BG_BYTES))
+    ss=add(bytes(59*8));blobs[49]=ss
+    for item in range(53,59):
+        payload=bytes(8) if item==58 else bytes((1,0))
+        address=add(payload)
+        struct.pack_into('>II',data,ss-0x400000+item*8,address-ss,len(payload))
+    struct.pack_into('>I',data,0x20,table);struct.pack_into('>I',data,0x30,len(blobs))
+    for i,address in enumerate(blobs):struct.pack_into('>I',data,table-0x400000+i*4,address)
     return data+struct.pack('>4sII',b'SPK1',len(data),zlib.crc32(data))
 
 class OwnedRomTests(unittest.TestCase):
@@ -69,6 +82,18 @@ class CampaignTransactions(unittest.TestCase):
     def fake_build(self,args):
         content=1 if '--s1' in args else 2
         Path(args[args.index('--out')+1]).write_bytes(bank_fixture(content));return 0
+
+    def test_outdated_pack_versions_are_rejected(self):
+        for content in (1,2):
+            with self.subTest(content=content):
+                data=bytearray(split(bank_fixture(content),content))
+                path=self.root/f'campaign-{content}.pak';path.write_bytes(data)
+                importer.validate_pack(path,content)
+                data[0x2D]-=1
+                struct.pack_into('>II',data,len(data)-8,len(data)-12,zlib.crc32(data[:-12]))
+                path.write_bytes(data)
+                with self.assertRaisesRegex(ValueError,'outdated'):
+                    importer.validate_pack(path,content)
 
     def test_cache_reuse_and_converter_version_change(self):
         with patch('build_stage_pack.main',side_effect=self.fake_build)as build,patch.object(importer,'converter_fingerprint',return_value='version-a'):

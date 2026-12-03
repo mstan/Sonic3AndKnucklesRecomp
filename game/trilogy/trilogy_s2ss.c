@@ -81,9 +81,11 @@ enum {
 
 static uint32_t item(int i, uint32_t *len)
 {
-    uint32_t t = tri_rd32(TRI_BANK_BASE + TB_BLOBS);
-    uint32_t b = t ? tri_rd32(t + TRI_BLOB_S2_SS * 4u) : 0;
-    if (!b) { if (len) *len = 0; return 0; }
+    uint32_t b = tri_imported_blob(TRI_BLOB_S2_SS);
+    if (!b) {
+        fputs("[trilogy] Re-import Sonic 2 content for its special-stage data\n", stderr);
+        exit(1);
+    }
     if (len) *len = tri_rd32(b + (uint32_t)i * 8u + 4u);
     return b + tri_rd32(b + (uint32_t)i * 8u);
 }
@@ -349,16 +351,50 @@ static void build_sprites(void)                      /* BuildSprites (camera at 
  * ====================================================================== */
 #define SS_BGOFS (SS_5F_FRAME2 + 1)
 
-/* Ani_SpecialStageTrack / Ani_SSTrack_Len */
-static const uint8_t k_ani_turn_rise[] = { 0x26,0x27,0x28,0x29,0x2A,0x2B,0x26, 0,1,2,3,4,5,6,7,8,9,0xA,0xB,0xC,0xD,0xE,0xF,0x10 };
-static const uint8_t k_ani_turn_drop[] = { 0x26,0x27,0x28,0x29,0x2A,0x2B,0x26, 0x15,0x16,0x17,0x18,0x19,0x1A,0x1B,0x1C,0x1D,0x1E,0x1F,0x20,0x21,0x22,0x23,0x24,0x25 };
-static const uint8_t k_ani_turn_straight[] = { 0x26,0x27,0x28,0x29,0x2A,0x2B,0x26, 0x2C,0x2D,0x2E,0x2F,0x30 };
-static const uint8_t k_ani_straight[] = { 0x11,0x12,0x13,0x14,0x11,0x12,0x13,0x14, 0x11,0x12,0x13,0x14,0x11,0x12,0x13,0x14 };
-static const uint8_t k_ani_straight_turn[] = { 0x11,0x12,0x13,0x14, 0x31,0x32,0x33,0x34,0x35,0x36,0x37 };
-static const uint8_t *const k_track_ani[5] = { k_ani_turn_rise, k_ani_turn_drop, k_ani_turn_straight, k_ani_straight, k_ani_straight_turn };
-static const uint8_t k_track_len[6] = { 24, 24, 12, 16, 11, 0 };
-/* SSAnim_Base_Duration */
-static const uint8_t k_base_duration[8] = { 60, 30, 15, 10, 8, 6, 5, 0 };
+/* Appended s2_special.py records: original length byte followed by the frames
+ * selected through Ani_SpecialStageTrack in the player's Sonic 2 cartridge. */
+#define SS_TRACK_ANIMATION_FIRST 53
+static uint32_t track_animation(unsigned animation, unsigned *frames)
+{
+    if (animation >= 5) {
+        fputs("[trilogy] Sonic 2 special-stage animation is out of range\n", stderr);
+        exit(1);
+    }
+    uint32_t bytes, data = item(SS_TRACK_ANIMATION_FIRST + (int)animation, &bytes);
+    unsigned count = bytes >= 2 ? tri_rd8(data) : 0;
+    if (!count || count >= bytes) {
+        fputs("[trilogy] Invalid imported Sonic 2 special-stage animation data\n", stderr);
+        exit(1);
+    }
+    *frames = count;
+    return data + 1;
+}
+static unsigned track_length(unsigned animation)
+{
+    unsigned frames;
+    if (animation >= 5) return 0;
+    track_animation(animation, &frames);
+    return frames;
+}
+static uint8_t track_animation_frame(unsigned animation, unsigned frame)
+{
+    unsigned frames;
+    uint32_t data = track_animation(animation < 5 ? animation : 3, &frames);
+    if (frame >= frames) {
+        fputs("[trilogy] Sonic 2 special-stage animation frame is out of range\n", stderr);
+        exit(1);
+    }
+    return tri_rd8(data + frame);
+}
+static uint8_t track_base_duration(unsigned index)
+{
+    uint32_t bytes, data = item(58, &bytes); /* SSAnim_Base_Duration */
+    if (bytes < 8 || index >= 8) {
+        fputs("[trilogy] Invalid imported Sonic 2 special-stage timing data\n", stderr);
+        exit(1);
+    }
+    return tri_rd8(data + index);
+}
 enum { MS_RISE14 = 0x0D, MS_STRAIGHT2 = 0x12, MS_STRAIGHT4 = 0x14, MS_DROP1 = 0x15, MS_DROP6 = 0x1A };
 
 static uint8_t layout(int seg) { return tri_rd8(SS_CurrentLevelLayout + (uint32_t)seg); }
@@ -409,7 +445,7 @@ static void SSTrack_Draw(void)
         SSTrack_last_mapping_frame = SSTrack_mapping_frame;
         int d3 = layout(SpecialStage_CurrentSegment) & 0x7F;
         SSTrack_anim = (uint8_t)d3;
-        int d4 = k_track_ani[d3 < 5 ? d3 : 3][SSTrack_anim_frame];
+        int d4 = track_animation_frame((unsigned)d3, SSTrack_anim_frame);
         SSTrack_mapping_frame = (uint8_t)d4;
         uint32_t a0 = track_frame(d4);
         uint32_t a1 = a0 + tri_rd16(a0 + 2) + 4u;
@@ -419,7 +455,7 @@ static void SSTrack_Draw(void)
         SSTrack_mappings_uncompressed = a1 + 4;
         SSTrack_mappings_RLE = a2 + 4;
         SSTrack_last_anim_frame = SSTrack_anim_frame;
-        if (++SSTrack_anim_frame == k_track_len[d3 < 6 ? d3 : 5]) {
+        if (++SSTrack_anim_frame == track_length((unsigned)d3)) {
             SSTrack_anim_frame = 0;
             SpecialStage_LastSegment = SpecialStage_CurrentSegment;
             SpecialStage_CurrentSegment++;
@@ -493,7 +529,7 @@ static int SSRun_Animation_Timers(void)              /* -> d1 */
     }
     if ((int8_t)--SSTrack_duration_timer > 0)
         return (uint8_t)(SS_player_anim_frame_timer + 1);
-    uint8_t d1 = k_base_duration[((SS_Cur_Speed_Factor >> 16) >> 1) & 7];
+    uint8_t d1 = track_base_duration(((SS_Cur_Speed_Factor >> 16) >> 1) & 7);
     SS_player_anim_frame_timer = d1;
     SSTrack_duration_timer = d1;
     SS_player_anim_frame_timer--;
@@ -615,7 +651,7 @@ static void SSObjectsManager(void)
     uint8_t d0 = SpecialStage_CurrentSegment;
     if (d0 == SpecialStage_LastSegment2) return;
     SpecialStage_LastSegment2 = d0;
-    int d3 = k_track_len[(layout(d0) & 0x7F) < 6 ? (layout(d0) & 0x7F) : 5] * 4;
+    int d3 = (int)track_length(layout(d0) & 0x7Fu) * 4;
     uint32_t a0 = SS_CurrentLevelObjectLocations;
     for (;;) {
         int a1 = ss_alloc();

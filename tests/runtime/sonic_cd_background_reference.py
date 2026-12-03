@@ -22,12 +22,13 @@ from scd_mmd import scan,s16,BASE,Level
 DISASM_PIN='f8cf3f0af7bf419d18182ba98554f09307ad3cc6'
 
 class CandidateInput(C.Structure):
-    _fields_=[(n,C.c_int16) for n in ('camera_x','camera_y','delta_x','delta_y','player_x','player_y','player_speed','water_y')]+[(n,C.c_uint8) for n in ('player_control','scene','locked')]
+    _fields_=[(n,C.c_int16) for n in ('camera_x','camera_y','delta_x','delta_y','player_x','player_y','player_speed','water_y')]+[(n,C.c_uint8) for n in ('player_control','scene','locked')]+[('sine_data',C.POINTER(C.c_uint8)),('sine_bytes',C.c_size_t)]
 class CandidateOutput(C.Structure):
     _fields_=[('y',C.c_int16),('hscroll',C.c_int16*224)]
 class Candidate:
     """Give the candidate only camera/player prerequisites, never BG outcomes."""
-    def __init__(self,library,level):
+    def __init__(self,library,level,sine):
+        self.sine=sine
         self.library=library;self.state=library.scd_bg_create()
         if not self.state:raise RuntimeError('Candidate allocation failed')
         self.stage=(0x40+list((1,3,4,5,6,7,8)).index(int(level[1]))*4+'ABCD'.index(level[3]))*256+int(level[2])-1
@@ -37,7 +38,7 @@ class Candidate:
         def word(addr):return struct.unpack_from('>h',ram,addr&65535)[0]
         return CandidateInput(word(sym['cameraX']),word(sym['cameraY']),word(sym['scrollXDiff']),word(sym['scrollYDiff']),
             word(sym['objPlayerSlot']+8),word(sym['objPlayerSlot']+12),word(sym['objPlayerSlot']+16),word(sym['waterHeight']),
-            ram[(sym['objPlayerSlot']+0x2c)&65535],ram[0x156c],ram[sym['scrollLock']&65535])
+            ram[(sym['objPlayerSlot']+0x2c)&65535],ram[0x156c],ram[sym['scrollLock']&65535],self.sine,len(self.sine))
     def reset(self,original):
         data=self.inputs(original)
         if not self.library.scd_bg_reset(self.state,self.stage,C.byref(data)):raise RuntimeError('Candidate rejected valid CD stage')
@@ -234,6 +235,7 @@ def main():
     ap.add_argument('--frames',default='1,64',help='Separate fresh captures after these frame counts.')
     ap.add_argument('--camera',help='Optional explicit camera X,Y; otherwise use original starting position/bounds.')
     ap.add_argument('--candidate',type=lambda s:pathlib.Path(s).resolve(),help='Optional DLL of the isolated production background component for strict per-frame comparison.')
+    ap.add_argument('--candidate-rom',type=lambda s:pathlib.Path(s).resolve(),help='Original Sonic & Knuckles cartridge supplying the candidate sine data; required with --candidate.')
     ap.add_argument('--math-only',action='store_true',help='Compare scroll math without terrain drawing/animation; useful for declared camera prerequisites away from startup.')
     args=ap.parse_args()
     git=['C:/Program Files/Git/cmd/git.exe','-c','core.fsmonitor=false','-c','core.fscache=false','-c','core.preloadIndex=false','-C',str(args.reference)]
@@ -257,6 +259,11 @@ def main():
         scope=__doc__,math_only=args.math_only,results=[])
     candidate_library=None
     if args.candidate:
+        if not args.candidate_rom:raise ValueError('--candidate requires --candidate-rom')
+        with args.candidate_rom.open('rb') as rom:
+            rom.seek(0x1D64);data=rom.read(512)
+        if len(data)!=512:raise ValueError('Candidate cartridge lacks its sine data')
+        candidate_sine=(C.c_uint8*len(data)).from_buffer_copy(data)
         candidate_library=C.CDLL(str(args.candidate))
         candidate_library.scd_bg_create.restype=C.c_void_p
         candidate_library.scd_bg_destroy.argtypes=[C.c_void_p]
@@ -274,7 +281,7 @@ def main():
             case=args.out/(path.stem+'-'+str(frame));case.mkdir()
             candidate=None
             try:
-                if candidate_library:candidate=Candidate(candidate_library,path.stem)
+                if candidate_library:candidate=Candidate(candidate_library,path.stem,candidate_sine)
                 original=Original(path,variables);scroll=original.probe(cx,cy,px,py,frame,lv.bounds,candidate)
                 draw=None
                 if not args.math_only:

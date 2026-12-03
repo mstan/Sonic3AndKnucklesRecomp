@@ -53,7 +53,7 @@ S1 = {
 S1_ZONES = ['GHZ', 'LZ', 'MZ', 'SLZ', 'SYZ', 'SBZ']
 S3K_WATER_LINE0 = bytes(32)    # S3K underwater player palette line (read from the S3K ROM in main)
 S3K_DIAG_SPRING = (0, 0)        # ArtNem_DiagonalSpring (address, tiles), read from the S3K ROM in main
-S1_BLOBS = {'Ledge_SlopeData': 0x008BEE}
+S1_BLOBS = {'Ledge_SlopeData': 0x008BEE, 'Ani_Cat': 0x01749A}
 S1_ZONE_SONG = {'GHZ': 0x81, 'LZ': 0x82, 'MZ': 0x83, 'SLZ': 0x84, 'SYZ': 0x85, 'SBZ': 0x86}
 TRI_ZONE = {'GHZ': 0x20, 'LZ': 0x21, 'MZ': 0x22, 'SLZ': 0x23, 'SYZ': 0x24, 'SBZ': 0x25}
 
@@ -277,6 +277,110 @@ def flip_shape(hgts, angs, shape, rel):
         if rel[1]:
             a = (0x80 - a) & 0xFF
     return bytes(v & 0xFF for v in n), bytes(v & 0xFF for v in r), a
+
+
+def s2_background_data(rom, sym):
+    """Import row tables and the native code's row/rate bindings.
+
+    Both supported revisions use their own symbol map. The small instruction
+    readers below accept only the documented stores/adds in those routines;
+    they never execute arbitrary guest code or substitute compiled asset data.
+    """
+    def body(start, end):
+        lo, hi = sym[start], sym[end]
+        if not 0 <= lo < hi <= len(rom):
+            raise ValueError('Original Sonic 2 background routine is outside the cartridge')
+        return rom[lo:hi]
+    def unique(data, signature):
+        at = data.find(signature)
+        if at < 0 or data.find(signature, at + 1) >= 0:
+            raise ValueError('Original Sonic 2 background code binding changed')
+        return at
+    def span(label, size):
+        at = sym[label]
+        if at < 0 or at + size > len(rom):
+            raise ValueError('Original Sonic 2 background table is outside the cartridge')
+        return rom[at:at + size]
+
+    # MCZ generates rates in d1 and stores them into the24 row slots.
+    data = body('SwScrl_MCZ', 'SwScrl_MCZ_RowHeights')
+    at = unique(data, bytes.fromhex('2200484136c1')) + 4
+    rates, rate, next_slot, referenced_rows = [0] * 24, 1, 15, False
+    while at + 2 <= len(data):
+        op = be16(data, at);at += 2
+        if op == 0x47F9:
+            if at + 4 > len(data) or be32(data, at) != sym['SwScrl_MCZ_RowHeights']:
+                raise ValueError('Original MCZ row table reference changed')
+            referenced_rows = True
+            break
+        if op == 0x4841:  # swap d1
+            continue
+        if op == 0xD280:  # add.l d0,d1: next camera-rate multiple
+            rate += 1
+            continue
+        if op == 0x36C1:  # move.w d1,(a3)+
+            slot = next_slot;next_slot += 1
+        elif op == 0x3481:  # move.w d1,(a2)
+            slot = 0
+        elif op == 0x3541 and at + 2 <= len(data):
+            displacement = be16(data, at);at += 2
+            if displacement & 1:
+                raise ValueError('Original MCZ row store is unaligned')
+            slot = displacement // 2
+        else:
+            raise ValueError('Original MCZ row-rate instruction changed')
+        if slot >= len(rates) or rates[slot] or not 1 <= rate <= 9:
+            raise ValueError('Original MCZ row-rate mapping is incomplete')
+        rates[slot] = rate
+    if not referenced_rows or not all(rates) or next_slot != 24:
+        raise ValueError('Original MCZ row-rate mapping is incomplete')
+
+    # DEZ's23 star rates are immediates in consecutive addq.w #n,(a2)+.
+    data = body('SwScrl_DEZ', 'SwScrl_DEZ_RowHeights')
+    at = unique(data, bytes.fromhex('45f8a80034c4')) + 6
+    stars = bytearray()
+    for _ in range(23):
+        op = be16(data, at);at += 2
+        if op & 0xF1FF != 0x505A:
+            raise ValueError('Original DEZ star-rate instruction changed')
+        stars.append((op >> 9) & 7 or 8)
+    if be16(data, at) != 0x5252:
+        raise ValueError('Original DEZ star-rate boundary changed')
+
+    # HTZ emits two unrolled bands and four DBF bands, separated by
+    # one or more accumulator additions. Read those original code counts.
+    data = body('SwScrl_HTZ', 'SwScrl_HTZ_2P')
+    at = unique(data, bytes.fromhex('d080d0803803')) + 4
+    runs, adds = bytearray(), bytearray()
+    for _ in range(6):
+        if be16(data, at) != 0x3803:
+            raise ValueError('Original HTZ cloud-band start changed')
+        at += 2
+        if be16(data, at) == 0x323C:
+            count = be16(data, at + 2) + 1;at += 4
+            if data[at:at + 6] != bytes.fromhex('22c451c9fffc'):
+                raise ValueError('Original HTZ cloud-band loop changed')
+            at += 6
+        else:
+            count = 0
+            while be16(data, at) == 0x22C4:
+                count += 1;at += 2
+        if not 0 < count < 256 or be16(data, at) != 0x4843:
+            raise ValueError('Original HTZ cloud-band count changed')
+        at += 2;step = 0
+        while be16(data, at) == 0xD680:
+            step += 1;at += 2
+        if not 0 < step < 256 or be16(data, at) != 0x4843:
+            raise ValueError('Original HTZ cloud-band rate changed')
+        at += 2;runs.append(count);adds.append(step)
+
+    result = (span('SwScrl_RippleData', 66) + span('SwScrl_ARZ_RowHeights', 16) +
+              span('SwScrl_CNZ_RowHeights', 10) + span('SwScrl_MCZ_RowHeights', 24) + bytes(rates) +
+              span('SwScrl_DEZ_RowHeights', 36) + stars +
+              span('SwScrl_WFZ_Normal_Array', 78) + span('SwScrl_WFZ_Transition_Array', 76) + runs + adds)
+    if len(result) != 365:
+        raise ValueError('Original Sonic 2 background data is incomplete')
+    return result
 
 
 # --------------------------------------------------------------- Sonic 1
@@ -831,6 +935,12 @@ def main(argv=None):
     blobs.append(bank.add(bumpers))
     import knux_walldash                                    # TRI_BLOB_KNUX_WALLDASH (53): his spin dash + dust, turned up a wall
     blobs.append(bank.add(knux_walldash.build(Path(args.s3k).read_bytes())))
+    # Optional donor data has no synthetic substitute: absent donors retain a
+    # null slot, so runtime consumers can request reimport explicitly.
+    cat = S1_BLOBS['Ani_Cat']
+    blobs.append(bank.add(s1rom[cat:cat + 128]) if s1 else 0)  # 54: Ani_Cat, REV01
+    blobs.append(bank.add(s2_background_data(s2rom, s2sym)) if s2 else 0)  # 55
+    struct.pack_into('>I', bank.data, 0x30, len(blobs))
     print(f"  music: {len(sizes)} S1 songs, {sum(sizes)} bytes")
     struct.pack_into('>I', bank.data, 0x20, bank.add(b''.join(struct.pack('>I', a) for a in blobs)))
     build_title_cards(bank, Path(args.s3k).read_bytes())

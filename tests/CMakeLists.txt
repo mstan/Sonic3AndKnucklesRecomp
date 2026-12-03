@@ -33,7 +33,12 @@ add_executable(scd_background_test runtime/scd_background_test.c
 target_include_directories(scd_background_test PRIVATE "${CMAKE_SOURCE_DIR}/game/trilogy"
     "${CMAKE_BINARY_DIR}/generated/scd-background")
 target_sources(scd_background_test PRIVATE "${CMAKE_BINARY_DIR}/generated/scd-background/scd_background_profiles.inc")
-add_test(NAME scd_background COMMAND scd_background_test)
+set(S3_BACKGROUND_ROM "" CACHE FILEPATH "Original Sonic & Knuckles cartridge for the retained CD background check")
+if(S3_BACKGROUND_ROM AND EXISTS "${S3_BACKGROUND_ROM}")
+    add_test(NAME scd_background COMMAND scd_background_test "${S3_BACKGROUND_ROM}")
+else()
+    message(STATUS "CD background data check not registered: set S3_BACKGROUND_ROM to your original Sonic & Knuckles cartridge")
+endif()
 add_executable(scd_pack_graph_test runtime/scd_pack_graph_test.c
     "${CMAKE_SOURCE_DIR}/game/trilogy/scd_resource.c")
 target_include_directories(scd_pack_graph_test PRIVATE "${CMAKE_SOURCE_DIR}/game/trilogy")

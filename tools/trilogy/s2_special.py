@@ -53,6 +53,11 @@ ITEMS = [
     # ArtNem_SpecialStageResults ($590), ArtNem_HUD ($6CA), Art_Hud (digits), Pal_Result, the mappings
     ('nem', 'ArtNem_TitleCard'), ('letters',), ('nem', 'ArtNem_SpecialStageResults'), ('nem', 'ArtNem_HUD'),
     ('rng', 'Art_Hud', 'Art_LivesNums'), ('rng', 'Pal_Result', 'Pal_Result_End'), ('map', 'Obj6F_MapUnc_14ED0'),
+    # Original lengths prefix the five frame sequences (indices53..57),
+    # preserving odd lengths even when bank records are padded to even bytes.
+    *[('trackani', i) for i in range(5)],
+    ('raw', 'SSAnim_Base_Duration', 8),  # 58: original animation durations
+
 ]
 
 
@@ -87,6 +92,13 @@ def build(rom, sym=None):
             data = rom[t0:t1]
         elif kind == 'trackofs':
             data = b''.join(struct.pack('>I', a - t0) for a in fr)
+        elif kind == 'trackani':
+            length = rom[sym['Ani_SSTrack_Len'] + it[1]]
+            base = sym['Ani_SpecialStageTrack']
+            start = base + be16(rom, base + it[1] * 2)
+            if not length or start + length > len(rom):
+                raise ValueError('Invalid original special-stage animation')
+            data = bytes((length,)) + rom[start:start + length]
         elif kind == 'trackart':
             art = kosinski_decode(rom, sym['ArtKos_Special'])[0]
             n = be16(art, 0)

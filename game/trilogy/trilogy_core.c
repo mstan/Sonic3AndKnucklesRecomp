@@ -1,5 +1,5 @@
 /*
- * trilogy_core.c — expansion bank, hook chain, native code dispatch.
+ * trilogy_core.c: expansion bank, hook chain, native code dispatch.
  */
 #define TRILOGY_INTERNAL 1
 #include "trilogy.h"
@@ -73,6 +73,19 @@ void tri_bank_level(void)
 
 int tri_bank_loaded(void) { return s_bank != NULL; }
 int tri_bank_current(void){return s_selected+1;}
+uint32_t tri_imported_blob(unsigned id)
+{
+    if(!s_bank || s_bank_size<0x40)return 0;
+    uint32_t count=tri_rd32(TRI_BANK_BASE+TB_BLOB_COUNT);
+    uint32_t table=tri_rd32(TRI_BANK_BASE+TB_BLOBS);
+    if(!count || count>s_bank_size/4 || id>=count || table<TRI_BANK_BASE+0x2040u ||
+       table-TRI_BANK_BASE>s_bank_size-count*4)return 0;
+    uint32_t address=tri_rd32(table+id*4);
+    unsigned bytes=id==TRI_BLOB_S1_CAT_ANIMATION?128:id==TRI_BLOB_S2_RIPPLE?TRI_S2_BG_BYTES:
+                   id==TRI_BLOB_S2_SS?59*8:1;
+    return address>=TRI_BANK_BASE+0x2040u && bytes<=s_bank_size &&
+           address-TRI_BANK_BASE<=s_bank_size-bytes?address:0;
+}
 
 /* A newer save schema must leave native saving available without any addon
  * RAM projection or save hooks. Requested settings and files remain parked. */

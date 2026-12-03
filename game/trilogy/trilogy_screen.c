@@ -133,6 +133,8 @@ static ScdBgInput cd_bg_input(void)
 {
     extern int scd_qqz_bg_frame(void);
     ScdBgInput in = {0};
+    in.sine_data = g_rom + 0x1D64u;
+    in.sine_bytes = 512;
     in.camera_x = (int16_t)s3_video_presentation_camera_x((int16_t)r16(RAM_Camera_X_pos_copy));
     in.camera_y = (int16_t)r16(RAM_Camera_Y_pos_copy);
     in.delta_x = (int16_t)((int32_t)(int16_t)(in.camera_x - s_cd_camx) * 256);

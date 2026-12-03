@@ -37,12 +37,12 @@ int scd_resource_open(ScdResource *out,const char *path,int audio,char *error,un
     f=fopen(path,"rb");if(!f)goto fail;
     if(fseek(f,0,SEEK_END))goto fail;
     long n=ftell(f);unsigned count=audio?34:11,head=64+count*28;
-    message="Invalid or damaged Sonic CD resource; rebuild it from your owned disc";
+    message="Invalid or outdated Sonic CD resource; reimport your original disc";
     if(n<(long)(head+12) || n>(audio?700L:32L)*1024*1024)goto fail;
     r.size=(uint32_t)n;r.count=count;snprintf(r.path,sizeof r.path,"%s",path);
     uint8_t h[64],directory[34*28],footer[12];
     rewind(f);if(fread(h,1,64,f)!=64 || fread(directory,28,count,f)!=count)goto fail;
-    if(memcmp(h,audio?"SCDA":"SCDP",4) || be16(h+4)!=1 || be16(h+6)!=count || memcmp(h+8,source,32) ||
+    if(memcmp(h,audio?"SCDA":"SCDP",4) || be16(h+4)!=(audio?1:2) || be16(h+6)!=count || memcmp(h+8,source,32) ||
        be32(h+40)!=0x480000 || be32(h+44)!=0x180000)goto fail;
     for(unsigned i=48;i<64;i++)if(h[i])goto fail;
     if(fseek(f,n-12,SEEK_SET) || fread(footer,1,12,f)!=12 || memcmp(footer,"CDP1",4) || be32(footer+4)!=(uint32_t)n-12)goto fail;

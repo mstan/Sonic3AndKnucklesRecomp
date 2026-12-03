@@ -1,5 +1,7 @@
 Ani_CluckerShot 395A8
 Ani_Obj5D_Dripper 2EA3C
+Ani_SSTrack_Len 55FE
+Ani_SpecialStageTrack 63DC
 Ani_SpinyShot 38CC4
 Ani_TurtloidShot 37B50
 Ani_WallTurretShot 3BA40
@@ -614,6 +616,7 @@ Pal_Result 3302
 Pal_Result_End 3382
 Pal_SS 3162
 Pal_SS1_2p 32A2
+SSAnim_Base_Duration B46
 SSPNT_RLELUT 69E6
 SSPNT_UncLUT 651E
 SSTrackSetOrientation 6C0A
@@ -625,6 +628,17 @@ SpecialCNZBumpers_Act1 1781A
 SpecialCNZBumpers_Act2 1795E
 SpecialStage_ResultsLetters 7822
 StartLocations C1D0
+SwScrl_ARZ_RowHeights D5CE
+SwScrl_CNZ_RowHeights D156
+SwScrl_DEZ D382
+SwScrl_DEZ_RowHeights D48A
+SwScrl_HTZ C964
+SwScrl_HTZ_2P CB10
+SwScrl_MCZ CD2C
+SwScrl_MCZ_RowHeights CE6C
+SwScrl_RippleData C682
+SwScrl_WFZ_Normal_Array C916
+SwScrl_WFZ_Transition_Array C8CA
 byte_21C8E 21C8E
 byte_21CBF 21CBF
 byte_2B3C6 2B3C6

@@ -65,6 +65,8 @@
 #define TRI_BANK_BASE   0x400000u
 int tri_bank_select(int content);
 int tri_bank_current(void);
+/* Checked access to versioned imported blobs; 0 means reimport is required. */
+uint32_t tri_imported_blob(unsigned id);
 int tri_scd_chunk(int plane,int column,int row,uint32_t *definitions,unsigned *id);
 int tri_scd_video_cell(const uint8_t *ram,int x,int y,int background,uint16_t *cell);
 int tri_scd_live_cell(int x,int y,int background,uint16_t *cell);
@@ -118,6 +120,7 @@ enum {
     TB_TITLEART = 0x18,  /* u32 -> 32 x u32 KosM letter art, index zone-$20 */
     TB_TITLEMAP = 0x1C,  /* u32 -> mapping table, frame = zone-$20+1 */
     TB_BLOBS    = 0x20,  /* u32 -> table of u32 blob pointers (TRI_BLOB_*) */
+    TB_BLOB_COUNT = 0x30, /* u32 count; 0 in older banks. $24 remains MeGaMix info. */
 };
 #define TRI_BLOB_S1_LEDGE_SLOPE 0   /* GHZ ledge heightmap, one byte per pixel */
 #define TRI_BLOB_ANIMAL_TYPES   1   /* byte[zone*2+n] animal type, zones 0..$3F */
@@ -168,6 +171,14 @@ enum {
 #define TRI_BLOB_S2_SFX         50  /* the Sonic 2 sound set: u8 bank, $AD x u16 SFX pointers ($33-$DF), $51 x u8 S3K id per S2 SndID $A0-$F0 */
 #define TRI_BLOB_S2_DAC         51  /* Sonic 2's DAC samples: u8 bank, u8 first S3K id, u8 count (s2_dac.py) */
 #define TRI_BLOB_S2_CNZ_BUMPERS 52  /* u16 offset of act 2's list; act 1's (after a 0,0,0 marker), act 2's: SpecialCNZBumpers (id, x, y words; x $FFFF ends) */
+#define TRI_BLOB_S1_CAT_ANIMATION 54 /* Ani_Cat from the original S1 cartridge */
+#define TRI_BLOB_S2_RIPPLE      55  /* original S2 background data; ripple is first */
+enum {
+    TRI_S2_BG_RIPPLE=0, TRI_S2_BG_ARZ_ROWS=66, TRI_S2_BG_CNZ_ROWS=82,
+    TRI_S2_BG_MCZ_ROWS=92, TRI_S2_BG_MCZ_SPEED=116, TRI_S2_BG_DEZ_ROWS=140,
+    TRI_S2_BG_DEZ_SPEED=176, TRI_S2_BG_WFZ_NORMAL=199, TRI_S2_BG_WFZ_TRANSITION=277,
+    TRI_S2_BG_HTZ_RUNS=353, TRI_S2_BG_HTZ_ADDS=359, TRI_S2_BG_BYTES=365
+};
 #define TRI_BLOB_KNUX_WALLDASH 53  /* Knuckles' spin dash frames + spin dash dust turned a quarter (knux_walldash.py) */
 #define TRI_BLOB_S2_ENDING      48  /* Sonic 2's ending: art, maps, palettes, credits (s2_ending.py) */
 #define TRI_BLOB_S2_WFZ_PALCYC  47  /* S2 CyclingPal_WFZFire (0), WFZBelt ($20), WFZ1 ($40), WFZ2 ($84) */

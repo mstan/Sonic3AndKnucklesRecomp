@@ -56,6 +56,8 @@ BINDINGS = {
     0x5114: '0c780103fe1067026004103c0028', # MB3 overlays its distinct level graphics via PLC $28
     0x1D0B4: '317c41f00002', # MB3 level-art door/stomper uses source tile $1F0
     0x1D07E: '217c0001d38c0004', # actual v3 stomper mapping table
+    0x1DEA4: '43f90001e13c', # Caterkiller angle curve, original v3 donor
+    0x1DFEC: '43f90001e13c', # same curve for the following body segment
 }
 MIGHTY = dict(selector=1, mappings=0x2A9D6, dplc=0x2C3D2,
               art=0xA9364, palette=0x15, animation=0x1AA1C)

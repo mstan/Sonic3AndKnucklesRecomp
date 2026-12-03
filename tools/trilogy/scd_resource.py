@@ -35,7 +35,7 @@ def write_pack(path, magic, entries, source_sha256=US_SHA256):
     if not names or source_sha256 != US_SHA256:
         raise ValueError('unsupported CD resource/source revision')
     with Path(path).open('w+b') as f:
-        f.write(struct.pack('>4sHH32sII16x', magic, 1, len(names), bytes.fromhex(source_sha256), WINDOW, WINDOW_SIZE))
+        f.write(struct.pack('>4sHH32sII16x', magic, 2 if magic == b'SCDP' else 1, len(names), bytes.fromhex(source_sha256), WINDOW, WINDOW_SIZE))
         f.write(bytes(len(names) * ENTRY))
         directory = bytearray()
         actual = []
@@ -65,9 +65,9 @@ def validate_pack(path, audio=False):
             raise ValueError('invalid CD resource size')
         f.seek(0)
         magic, version, count, source, base, window = struct.unpack('>4sHH32sII16x', f.read(HEADER))
-        if (magic != (b'SCDA' if audio else b'SCDP') or version != 1 or count != len(names)
+        if (magic != (b'SCDA' if audio else b'SCDP') or version != (1 if audio else 2) or count != len(names)
                 or source.hex() != US_SHA256 or base != WINDOW or window != WINDOW_SIZE):
-            raise ValueError('unsupported CD resource header or source revision')
+            raise ValueError('unsupported CD resource revision; reimport your original Sonic CD disc')
         f.seek(48)
         if any(f.read(16)):
             raise ValueError('unsupported CD resource capability')
