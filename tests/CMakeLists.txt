@@ -157,7 +157,9 @@ add_executable(stage_pack_test runtime/stage_pack_test.c
     "${CMAKE_SOURCE_DIR}/game/trilogy/scd_pack.c"
     "${CMAKE_SOURCE_DIR}/game/trilogy/stage_pack_bank.c")
 target_include_directories(stage_pack_test PRIVATE "${CMAKE_SOURCE_DIR}/game/trilogy"
-    "${CMAKE_SOURCE_DIR}/recomp-ui/src" "${RUNNER_ROOT}" "${RUNNER_ROOT}/external/superzazu")
+    "${CMAKE_SOURCE_DIR}/recomp-ui/src" "${RUNNER_ROOT}" "${RUNNER_ROOT}/external/superzazu"
+    "${S3_GAME_COMMON}" "${CMAKE_BINARY_DIR}/sonic3k-campaign-identity")
+add_dependencies(stage_pack_test Sonic3KRecomp_campaign_identity)
 target_compile_definitions(stage_pack_test PRIVATE RECOMP_LAUNCHER=1
     S3_CD_IMPORT_SOURCE="${CMAKE_SOURCE_DIR}/tools/import_sonic_cd.py"
     S3_ROM_IMPORT_SOURCE="${CMAKE_SOURCE_DIR}/tools/import_campaign.py"
@@ -323,7 +325,9 @@ foreach(_mode sonic3 sonic3k sandk)
             target_include_directories(sound_driver_${_mode}_test PRIVATE
                 "${S3_GAME_COMMON}" "${RUNNER_ROOT}" "${RUNNER_ROOT}/include" "${RUNNER_ROOT}/video"
                 "${CMAKE_SOURCE_DIR}/recomp-ui/src/common" "${CMAKE_BINARY_DIR}/clone-input/${_mode}")
-            target_include_directories(sound_driver_${_mode}_test PRIVATE "${S3_GAME_ROOT}/trilogy" ${SDL2_PARENT_INCLUDE_DIRS})
+            target_include_directories(sound_driver_${_mode}_test PRIVATE "${S3_GAME_ROOT}/trilogy" ${SDL2_PARENT_INCLUDE_DIRS}
+                "${CMAKE_BINARY_DIR}/sonic3k-campaign-identity")
+            add_dependencies(sound_driver_${_mode}_test Sonic3KRecomp_campaign_identity)
             target_link_libraries(sound_driver_${_mode}_test PRIVATE SDL2::SDL2)
             target_sources(sound_driver_${_mode}_test PRIVATE runtime/sonic3_audio_config_stub.c)
             target_link_libraries(sound_driver_${_mode}_test PRIVATE sonic3_vgm_music)
@@ -360,7 +364,9 @@ add_executable(sonic3_sound_themes_test runtime/sonic3_sound_themes_test.c
     "${S3_GAME_COMMON}/sonic3_cd_themes.c" "${S3_GAME_ROOT}/trilogy/scd_import.c"
     "${RUNNER_ROOT}/host_atomic_file.c" "${CMAKE_SOURCE_DIR}/recomp-ui/src/common/sha256.c")
 target_include_directories(sonic3_sound_themes_test PRIVATE "${S3_GAME_COMMON}" "${S3_GAME_ROOT}/trilogy" "${RUNNER_ROOT}"
-    "${RUNNER_ROOT}/include" "${CMAKE_SOURCE_DIR}/recomp-ui/src" "${CMAKE_SOURCE_DIR}/recomp-ui/src/common" ${SDL2_PARENT_INCLUDE_DIRS})
+    "${RUNNER_ROOT}/include" "${CMAKE_SOURCE_DIR}/recomp-ui/src" "${CMAKE_SOURCE_DIR}/recomp-ui/src/common" ${SDL2_PARENT_INCLUDE_DIRS}
+    "${CMAKE_BINARY_DIR}/sonic3k-campaign-identity")
+add_dependencies(sonic3_sound_themes_test Sonic3KRecomp_campaign_identity)
 target_compile_definitions(sonic3_sound_themes_test PRIVATE RECOMP_LAUNCHER=1
     S3_ROM_IMPORT_SOURCE="${CMAKE_SOURCE_DIR}/tools/import_campaign.py")
 target_link_libraries(sonic3_sound_themes_test PRIVATE SDL2::SDL2 recomp-persistence-core::core)
