@@ -74,7 +74,7 @@ int s3_sound_selected(void){return selected && s3_sound_available();}
 int s3_sound_active(void){return active;}
 const char *s3_sound_error(void){return error;}
 int s3_sound_available(void){
-#if defined(S3_CLONE_DRIVER) && !defined(GENESIS_Z80_RECOMP)
+#if defined(S3_CLONE_DRIVER)
     return 1;
 #else
     return 0;
@@ -84,7 +84,7 @@ int s3_sound_select(int on)
 {
     if(!on && s3_themes_enabled()){snprintf(error,sizeof error,"Disable event theme overrides before disabling Clone Driver.");return 0;}
     if(!on && prototype_selected){snprintf(error,sizeof error,"Disable the prototype soundtrack before disabling Clone Driver.");return 0;}
-    if(on && !s3_sound_available()){snprintf(error,sizeof error,"Clone Driver requires the standard Z80 backend in this build.");return 0;}
+    if(on && !s3_sound_available()){snprintf(error,sizeof error,"Clone Driver is unavailable in this build.");return 0;}
 #ifdef S3_SOUND_COMBINED
     if((on || active) && s3_stage_pack_enabled){snprintf(error,sizeof error,"Disable imported campaigns and additional characters before enabling Clone Driver; restart after changing drivers.");return 0;}
 #endif
@@ -123,8 +123,8 @@ void s3_sound_load(const char *path,const char *mode)
 }
 int s3_sound_commit(void)
 {
-    /* Keep saved optional-driver choices parked when this build uses native
-     * Z80. They must neither activate nor prevent the ordinary game launch. */
+    /* Preserve saved optional-driver choices when its software was omitted.
+     * They must neither activate nor prevent the ordinary game launch. */
     if(s3_sound_available()) {
         if(!s3_sound_select(selected))return 0;
         if(!s3_sound_prototype_select(prototype_selected))return 0;
