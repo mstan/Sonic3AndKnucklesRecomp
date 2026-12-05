@@ -14,6 +14,9 @@ shared native Z80 path. Imported campaigns and netplay require the original
 sound driver. A changed selection takes effect on the next application start;
 the running session keeps its driver and immutable sound bank.
 
+The native Z80 recipes include the cartridge startup program, original sound
+drivers, and Mega PCM's uploaded and running images.
+
 The existing **High refresh rate** mod provides visual interpolation at 120 Hz,
 144 Hz or display refresh rate. It works alongside Clone Driver while game
 and sound timing remain at their native rate.

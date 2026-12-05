@@ -12,6 +12,15 @@
           "size": "0x1bff"
         }
       ]
+    },
+    {
+      "segments": [
+        {
+          "kind": "raw",
+          "offset": "0x2ce",
+          "size": "0x26"
+        }
+      ]
     }
   ],
   "software_images": [

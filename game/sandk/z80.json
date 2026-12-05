@@ -11,6 +11,15 @@
           "offset": "0xf6960"
         }
       ]
+    },
+    {
+      "segments": [
+        {
+          "kind": "raw",
+          "offset": "0x2ce",
+          "size": "0x26"
+        }
+      ]
     }
   ],
   "software_images": [
