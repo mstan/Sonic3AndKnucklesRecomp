@@ -21,7 +21,7 @@ static int package_get(void *c,int i,RecompLauncherCModPackage *o)
     COPY(o->description,"Play the cartridge's music and sound effects with Clone Driver and Mega PCM. Sound data is prepared automatically from your ROM. Restart after changing. At the title or level select, press A+C for the music player and channel isolation. In the player, A/Start plays, C stops, B returns, and A+C pauses or resumes. Local play; original campaigns only.");
     COPY(o->source_name,"S3K Clone Driver");COPY(o->source_url,"https://github.com/TheBlad768/skdisasm-clone-driver");
     COPY(o->license,"Driver licenses included in CLONE_DRIVER_NOTICES.txt");
-    COPY(o->status,!s3_sound_available()?"Unavailable with this build's Z80 backend":s3_sound_selected()!=s3_sound_active()?"Restart to apply the selection":s3_sound_active()?"Enabled":"Disabled");
+    COPY(o->status,!s3_sound_available()?"Unavailable in this build":s3_sound_selected()!=s3_sound_active()?"Restart to apply the selection":s3_sound_active()?"Enabled":"Disabled");
     o->enabled=s3_sound_selected();return 1;
 }
 static int features(void *c){(void)c;return (s3_sound_available()?1:0)+(base&&base->feature_count?base->feature_count(base->ctx):0);}

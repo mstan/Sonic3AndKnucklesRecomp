@@ -10,9 +10,12 @@ downloaded. The standalone S&K cartridge keeps unavailable lock-on songs and
 samples unavailable. Driver licenses are in `CLONE_DRIVER_NOTICES.txt`.
 
 This implementation supports local play in original campaigns with the
-standard Z80 backend. Imported campaigns and netplay require the original
+shared native Z80 path. Imported campaigns and netplay require the original
 sound driver. A changed selection takes effect on the next application start;
 the running session keeps its driver and immutable sound bank.
+
+The native Z80 recipes include the cartridge startup program, original sound
+drivers, and Mega PCM's uploaded and running images.
 
 The existing **High refresh rate** mod provides visual interpolation at 120 Hz,
 144 Hz or display refresh rate. It works alongside Clone Driver while game
