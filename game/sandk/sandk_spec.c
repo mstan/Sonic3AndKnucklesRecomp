@@ -289,6 +289,7 @@ const GameSpec g_game_spec = {
     .dispatch_main_loop_pc  = 0x0004B6u,   /* GameLoop */
     .call_periodic          = NULL,
 
+    .prepare_original_image = s3_kos_prepare_original_image,
     .on_post_reset          = s3_sound_post_reset,
     .on_frame_pre           = gameplay_frame,
     .on_frame_post          = NULL,
