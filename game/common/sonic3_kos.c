@@ -16,6 +16,13 @@ enum { KOS_ENTRY=0x1C1A };
 _Static_assert(sizeof(M68KState)==sizeof(M68kStepRegisters),"CPU register ABI");
 _Static_assert(offsetof(M68KState,PC)==offsetof(M68kStepRegisters,PC),"CPU PC ABI");
 _Static_assert(offsetof(M68KState,USP)==offsetof(M68kStepRegisters,USP),"CPU USP ABI");
+int s3_kos_prepare_original_image(const uint8_t *image, size_t size)
+{
+    const M68kStepModule *module=&sonic3_kos_native_module;
+    if(!image || module->image_base>size ||
+       module->image_size>size-module->image_base)return 0;
+    return sonic3_kos_native_bind_image(image+module->image_base,module->image_size);
+}
 static M68kStepBusResult read8(void *u,uint32_t a,uint8_t *v)
 { (void)u; *v=m68k_read8(a);return M68K_BUS_OK; }
 static M68kStepBusResult read16(void *u,uint32_t a,uint16_t *v)
