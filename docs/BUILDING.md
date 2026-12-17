@@ -17,6 +17,10 @@ cd Sonic3AndKnucklesRecomp
 For an existing clone, run `git submodule update --init --recursive`.
 Generated C, extracted content and cartridge images stay out of source control.
 
+The combined cartridge and Sonic & Knuckles builds use stable Rust and Cargo
+for the shared Kosinski and Enigma decoders. For MinGW install the
+`x86_64-pc-windows-gnu` Rust target.
+
 ## Select a program and its image
 
 Supply the original, unchanged image for each selected program. The build

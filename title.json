@@ -420,6 +420,7 @@
       "cover": "boxart-sonic3k.tga",
       "cover_name": "boxart-sonic3k.tga",
       "debug_port": 4386,
+      "compression": true,
       "sha256": true,
       "sources": [
         "game/sonic3k/sonic3k_spec.c",
@@ -993,6 +994,7 @@
       "cover": "boxart-sonick.tga",
       "cover_name": "boxart-sonick.tga",
       "debug_port": 4388,
+      "compression": true,
       "sha256": true,
       "sources": [
         "game/sandk/sandk_spec.c",
