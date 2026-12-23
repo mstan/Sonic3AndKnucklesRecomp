@@ -855,6 +855,7 @@ static SceneFrame *s_capture_frame=&s_build;
 static unsigned s_capture_slot;
 static int s_capture_readonly;
 static void interpolation_native_publish(void);
+static const SceneFrame *interpolation_native_scene(const GVDP *v);
 static void competition_capture_objects(void);
 static void capture_slots_vblank(void);
 void s3_video_vblank(void)
@@ -862,7 +863,7 @@ void s3_video_vblank(void)
     rocket_motion_capture();
     capture_slots_vblank();
     if(s_mode!=VIDEO_OFF)ss_capture();
-    if(s_interpolation_enabled && !enabled() && g_ram[0xF62A])s_ix_upload_serial=s_ix_serial;
+    if(!enabled() && g_ram[0xF62A])s_ix_upload_serial=s_ix_serial;
     /* The V-int uploads the last completed display list. Camera-follow can
      * leave its SAT byte-identical to a newer, not-yet-uploaded world pose. */
     if(enabled() && (g_ram[0xF62A] || (ram16(S3_COMPETITION) && g_ram[0xEF3E])))s_upload_serial=s_serial;
@@ -1668,7 +1669,7 @@ static void capture_objects(void)
             unsigned status=(glowing_rings?0x8600:0xE700)+(p-base)/2;
             if(ram16(status)&0x8000)continue;
             int x=scene_read16(p),y=((scene_read16(p+2)-cy+8)&mask)-8;
-            if(x<left-16 || x>=left+s_requested_width+16 || y<-16 || y>=240)continue;
+            if((!s_capture_readonly && (x<left-16 || x>=left+s_requested_width+16)) || y<-16 || y>=240)continue;
             unsigned fr=g_ram[status+1]?g_ram[status+1]:g_ram[0xFEB3];
             unsigned m=S3_RING_MAP+fr*8;
             if(s_capture_frame->count<SCENE_SPRITES) {
@@ -1722,7 +1723,7 @@ static void capture_objects(void)
                     continue;
                 }
 #endif
-                if(outside)continue;
+                if(outside && !s_capture_readonly)continue;
             } else {
                 x=(int16_t)ram16(o+0x10)-128;y=(int16_t)ram16(o+0x14)-128;
                 anchor=s_hud_object && s_hud_object(o)?1:2;
@@ -1975,7 +1976,9 @@ int s3_video_hook(uint32_t pc)
         }
         return 0;
     }
-    if(s_interpolation_enabled && !enabled()) {
+    /* Preserve the installed native scene during a paused aspect change,
+     * including at the original presentation rate. */
+    if(!enabled()) {
         if(pc==S3_CAPTURE) {
             s_capture_frame=&s_ix_build;s_capture_readonly=1;capture_objects();
             s_capture_frame=&s_build;s_capture_readonly=0;
@@ -2077,7 +2080,11 @@ static void select_scene(const GVDP *v,int retain_level)
         /* An in-progress native SAT is not a custom-scene publication. Keep
          * the completed scene until its replacement is ready, without
          * flashing the native centered HUD or dropping host-only rings. */
-        if(scene && s_display_frame.serial && s_display_frame.scene==scene) {
+        if(scene==1 && !retain_level) {
+            const SceneFrame *native=interpolation_native_scene(v);
+            if(native && native->scene==1 && native->world_tag==(unsigned)ram16(0xFE10)+1u)s_display=native;
+        }
+        if(!s_display && scene && s_display_frame.serial && s_display_frame.scene==scene) {
             s_display=&s_display_frame;++s_scene_holds;
         }
     }
@@ -4586,9 +4593,7 @@ static const SceneFrame *interpolation_native_scene(const GVDP *v)
         const SceneFrame *f=&s_ix_history[n];
         if(!f->serial || (best && f->serial<=best->serial) ||
            (s_ix_upload_serial && f->serial>s_ix_upload_serial))continue;
-        unsigned k=0;
-        while(k<640 && f->sat[k]==v->vram[(sat+k)&65535u])++k;
-        if(k==640)best=f;
+        if(game_video_sat_matches(f->sat,v->vram,sat,80))best=f;
     }
     return best;
 }
