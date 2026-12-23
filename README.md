@@ -240,6 +240,11 @@ Matthew Stanley has authority from the relevant copyright holders to grant
 these permissions for the project's PolyForm-covered code. Third-party
 components and code explicitly licensed under other terms retain those terms.
 
+The optional audio driver uses Clone Driver v2 by Clownacy, with
+the [implementation by TheBlad768](https://github.com/TheBlad768/skdisasm-clone-driver)
+and Mega PCM 2.1 by Vladikcomper. The driver and PCM license notices
+accompany the compiled release packages.
+
 Sonic and the original games belong to SEGA. Campaign and character additions
 build on [Sonic Anthology](https://github.com/sonsegajp/SonicAnthology) by
 sonsegajp (formerly SonicTrilogy), whose Sonic 1, Sonic 2 and Sonic CD work is
