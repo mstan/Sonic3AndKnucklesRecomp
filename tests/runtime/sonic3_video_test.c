@@ -1819,8 +1819,8 @@ static void test_death_egg_boss_runway(void)
 {
 #ifndef SONIC3_STANDALONE
     static GVDP v;static uint8_t before[65536];uint32_t native[320]={0},out[796];
-    const int cameras[]={0x80,0x7F1,0x8A5,0x9B3,0x1092};
-    for(int ratio=0;ratio<2;++ratio)for(unsigned k=0;k<5;++k) {
+    const int cameras[]={0x80,0x5F5,0x7F1,0x8A5,0x9B3,0x1092};
+    for(int ratio=0;ratio<2;++ratio)for(unsigned k=0;k<sizeof cameras/sizeof *cameras;++k) {
         CHECK(configure("off"));CHECK(configure(ratio?"32:9":"16:9"));
         int canvas=width(3200,900,320,224),camera=cameras[k],origin=(canvas-320)/2;
         int left=camera<origin?0:camera-origin;
@@ -1841,6 +1841,28 @@ static void test_death_egg_boss_runway(void)
         scanline(&v,0,native,320,out,canvas);scanline(&v,200,native,320,out,canvas);
         CHECK(view_left(camera,canvas)==left && s_left==left);
         for(int x=0;x<canvas;++x)CHECK(out[x]==0xFFFF0000u);
+        CHECK(!memcmp(before,g_ram,sizeof before));
+        if(camera<0x300)continue;
+        /* Fallen blocks are opaque art $100px below the layout's floor. The
+         * first collapse covers $2C0-$51F, the second starts at $5C0 here.
+         * Columns the 512px runway reused for floor ahead stay fallen. */
+        int front=(camera&~15)+0x60,newest=(camera&~15)+336;
+#define FALLEN(x) (((x)>=0x2C0 && (x)<0x520) || ((x)>=0x5C0 && (x)<front))
+        memset(v.vram+64,0x22,32);v.cram[2]=0xE0;
+        word(g_ram,0x800E,0x80C0);word(g_ram,0x8016,0x80E0);
+        memset(g_ram+0x80C0,1,32);memset(g_ram+0x80E0,2,32);
+        for(unsigned block=0;block<64;++block){word(g_ram,0x80+block*2,1);word(g_ram,0x100+block*2,2);}
+        for(unsigned tile=0;tile<4;++tile){word(g_ram,0x9008+tile*2,1);word(g_ram,0x9010+tile*2,2);}
+        for(unsigned cell=0;cell<64*32;++cell) {
+            int wx=newest-1-((newest-1-(int)(cell%64)*8)&511);
+            word(v.vram,0xE000+cell*2,FALLEN(wx)?2:1);
+        }
+        word(g_ram,0xEEC2,8);word(g_ram,0xEEE8,front);memcpy(before,g_ram,sizeof before);
+        s_build.camera_x=camera;publish_sprites();
+        scanline(&v,0,native,320,out,canvas);scanline(&v,200,native,320,out,canvas);
+        CHECK(s_left==left);
+        for(int x=0;x<canvas;++x)CHECK(out[x]==(FALLEN(left+x)?0xFF00FF00u:0xFFFF0000u));
+#undef FALLEN
         CHECK(!memcmp(before,g_ram,sizeof before));
     }
     CHECK(configure("off"));
