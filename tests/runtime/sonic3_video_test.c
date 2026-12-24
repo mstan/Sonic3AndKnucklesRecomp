@@ -1813,6 +1813,39 @@ static void test_doomsday_scrolling_viewport(void)
     CHECK(configure("off"));
 #endif
 }
+/* The boss chase scrolls DEZ3 past the end of its $14-chunk layout while the
+ * 512px runway keeps repeating. The view, floor and actors stay on camera. */
+static void test_death_egg_boss_runway(void)
+{
+#ifndef SONIC3_STANDALONE
+    static GVDP v;static uint8_t before[65536];uint32_t native[320]={0},out[796];
+    const int cameras[]={0x80,0x7F1,0x8A5,0x9B3,0x1092};
+    for(int ratio=0;ratio<2;++ratio)for(unsigned k=0;k<5;++k) {
+        CHECK(configure("off"));CHECK(configure(ratio?"32:9":"16:9"));
+        int canvas=width(3200,900,320,224),camera=cameras[k],origin=(canvas-320)/2;
+        int left=camera<origin?0:camera-origin;
+        memset(g_ram,0,sizeof g_ram);memset(&v,0,sizeof v);
+        write32(0xB000,0x1234);g_ram[0xF600]=12;g_ram[0xF711]=1;word(g_ram,0xFE10,0x1700);
+        word(g_ram,0x8000,20);word(g_ram,0x8002,8);word(g_ram,0x8008,0x8088);
+        word(g_ram,0xEE78,camera);word(g_ram,0xEE80,camera);
+        word(g_ram,0xEE7C,0x20);word(g_ram,0xEE84,0x20);
+        v.reg[1]=64;v.reg[2]=0x30;v.reg[4]=7;v.reg[5]=0x7C;
+        v.reg[12]=1;v.reg[13]=0x3C;v.reg[16]=1;v.vsram[1]=0x20;
+        word(v.vram,0xF002,(uint16_t)-camera);
+        memset(v.vram+32,0x11,32);v.cram[1]=0xE;
+        /* Physical B holds the runway; A holds the empty boss canvas. */
+        for(unsigned cell=0;cell<64*32;++cell)word(v.vram,0xE000+cell*2,1);
+        memset(&s_build,0,sizeof s_build);s_build.scene=1;
+        s_build.camera_x=camera;s_build.camera_y=0x20;publish_sprites();
+        memcpy(v.vram+0xF800,g_ram+0xF800,640);memcpy(before,g_ram,sizeof before);
+        scanline(&v,0,native,320,out,canvas);scanline(&v,200,native,320,out,canvas);
+        CHECK(view_left(camera,canvas)==left && s_left==left);
+        for(int x=0;x<canvas;++x)CHECK(out[x]==0xFFFF0000u);
+        CHECK(!memcmp(before,g_ram,sizeof before));
+    }
+    CHECK(configure("off"));
+#endif
+}
 static void test_uploaded_scene_camera(void)
 {
     static GVDP v;uint32_t native[320]={0},out[398];
@@ -5714,7 +5747,7 @@ int main(int argc,char **argv)
     }
     test_sprite_atlas();test_aiz_monkey_owned_art();test_hcz_turbo_spiker_art();test_hcz_surface_extent();test_hcz_rush_extent();test_icz_exit_snow_extent();test_hcz_brick_palette();test_hcz_world_brick_colors();test_hcz_brick_fractional_phase();test_object_zoom();test_level_select_word_edges();test_file_select();test_competition_character_palette();test_competition_race();test_competition_pre_cull();test_competition_margin_sprites();test_results_margin_sprites();test_menu_layers();test_world_snapshot();test_hud_mapping();test_first_hud_fade();
     test_deformation_keeps_actors_still();test_hcz2_panorama_scroll();test_hcz2_panorama_art();test_streamed_background_sources();test_icz_partial_background_rows();test_icz_outdoor_snow_edge();test_s3_ending_margin_ownership();test_lbz_incoming_margin();test_lbz_rocket_margin();test_rocket_motion();test_native_vertical_layout_wrap();test_cnz_boss_background_band();test_mgz2_falling_arena();test_lbz1_falling_columns();test_mgz2_perspective_owner();test_native_sprite_art_ownership();test_waiting_knuckles_palette();
-    test_s1_undeformed_installed_camera();test_imported_pylon_wrap();test_doomsday_scrolling_viewport();test_uploaded_scene_camera();
+    test_s1_undeformed_installed_camera();test_imported_pylon_wrap();test_doomsday_scrolling_viewport();test_death_egg_boss_runway();test_uploaded_scene_camera();
     test_screen_actor_priority();
     test_private_art_tile_rows();test_aiz_margin_palette_cycle();test_private_art_render_translation_count();test_aiz_intro_canvas_edge();test_aiz_intro_live_palette();test_aiz_cached_native_fade();test_aiz_tree_palette_boundary();test_hcz_tunnel_palette_retirement();test_hcz_boss_foreground_palette();test_aiz_intro_owned_pose();
     test_aiz_wave_original_art();test_aiz_plane_retirement();

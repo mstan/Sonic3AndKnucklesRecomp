@@ -917,6 +917,13 @@ static int scene_view_left(int camera,int w,unsigned join,int physical_width,
     /* The flying scene continues beyond its finite scenery layout. Keep
      * actors, activation and presentation centered on the native camera. */
     if(zone==0x0C && !act)return camera-(w-320)/2;
+    /* DEZ3 repeats its 512px runway for as long as the boss is chased. The
+     * scripted camera leaves the $14-chunk layout, so only its start bounds
+     * the view. Clamping the end would leave the boss and players behind. */
+    if(zone==0x17) {
+        int left=camera-(w-320)/2;
+        return left<0?0:left;
+    }
 #else
     (void)zone;(void)act;
 #endif
@@ -3920,7 +3927,7 @@ static void render_scanline_base(const GVDP *v, int line, const uint32_t *native
             ap=pattern_pixel(v,a,ax,ay);
         }
         if(dez3_floor_front>0x2C0 && (nx<0 || nx>=nw) &&
-           wx>=0 && wx<s_stage_width && (wx<0x2C0 || wx>=dez3_floor_front)) {
+           wx>=0 && (wx<0x2C0 || wx>=dez3_floor_front)) {
             /* Column 3 supplies intact floor outside the actual collapse.
              * The holes keep their installed terrain and cutout colors. */
             int ax=wx<0x180?wx:0x180+(wx&0x7F);
@@ -4117,7 +4124,8 @@ static void render_scanline_base(const GVDP *v, int line, const uint32_t *native
             apalette=palette;
         }
         if(cinematic && (nx<0 || nx>=nw))ap=0;
-        if(level && !joined && !dez3_earth && !ddz_canvas && (wx<0 || wx>=s_stage_width))ap=0;
+        if(level && !joined && !dez3_earth && !ddz_canvas &&
+           (wx<0 || (!dez3_flipped && wx>=s_stage_width)))ap=0;
         /* Menus have a centered foreground composition, with full-width
          * scenery underneath. Special-stage planes are repeating art. */
         if(!level && !file_select && (nx<0 || nx>=nw))ap=0;
