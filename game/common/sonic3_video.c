@@ -917,6 +917,13 @@ static int scene_view_left(int camera,int w,unsigned join,int physical_width,
     /* The flying scene continues beyond its finite scenery layout. Keep
      * actors, activation and presentation centered on the native camera. */
     if(zone==0x0C && !act)return camera-(w-320)/2;
+    /* DEZ3 repeats its 512px runway for as long as the boss is chased. The
+     * scripted camera leaves the $14-chunk layout, so only its start bounds
+     * the view. Clamping the end would leave the boss and players behind. */
+    if(zone==0x17) {
+        int left=camera-(w-320)/2;
+        return left<0?0:left;
+    }
 #else
     (void)zone;(void)act;
 #endif
@@ -3417,6 +3424,13 @@ static void render_scanline_base(const GVDP *v, int line, const uint32_t *native
     if(dez3_flipped && width>nw && dez3_row>=0xE0 && dez3_row<0x100 &&
        s_frame_bg_event>=8)
         dez3_floor_front=(s_world_frame[0xEEE8]<<8)|s_world_frame[0xEEE9];
+    /* The 512px runway keeps the native view plus 160px behind it. The first
+     * collapse ends at $520 and the next starts under the phase 2 camera, so
+     * floor between them stands while the oldest installed column does. */
+    int dez3_oldest=(camera&~15)-160;
+    int dez3_kept=dez3_floor_front>0x2C0 && dez3_oldest>=0x520 &&
+        plane_attr(v,base_a,dez3_oldest-camera-hs_a,dez3_row)==
+        world_attr(s_world_frame,0x180+(dez3_oldest&0x7F),dez3_row,1);
     /* HCZ1_Resize restores three shared colors at camera X=$900, Y=$500.
      * Only the extra left view still contains the retired current tunnel.
      * Keep its original colors there, following the native scene fade; the
@@ -3920,12 +3934,19 @@ static void render_scanline_base(const GVDP *v, int line, const uint32_t *native
             ap=pattern_pixel(v,a,ax,ay);
         }
         if(dez3_floor_front>0x2C0 && (nx<0 || nx>=nw) &&
-           wx>=0 && wx<s_stage_width && (wx<0x2C0 || wx>=dez3_floor_front)) {
+           wx>=0 && (wx<0x2C0 || wx>=dez3_floor_front)) {
             /* Column 3 supplies intact floor outside the actual collapse.
              * The holes keep their installed terrain and cutout colors. */
             int ax=wx<0x180?wx:0x180+(wx&0x7F);
             a=world_attr(s_world_frame,ax,dez3_row,1);
             ap=pattern_pixel(v,a,ax,dez3_row);
+        } else if(dez3_floor_front>0x2C0 && nx<0 && wx<dez3_oldest) {
+            /* The runway already reuses these columns for floor ahead. Read
+             * the layout's own floor, or the fallen blocks $100px below it. */
+            int kept=dez3_kept && wx>=0x520;
+            int ax=kept?0x180+(wx&0x7F):wx&0x1FF,ay=dez3_row+(kept?0:0x100);
+            a=world_attr(s_world_frame,ax,ay,1);
+            ap=pattern_pixel(v,a,ax,ay);
         }
         if(s_render->mhz_custom && nx>=0 && nx<nw) {
             int ax=nx-hs_a,ay=line+(fg_scroll&1023);
@@ -4117,7 +4138,8 @@ static void render_scanline_base(const GVDP *v, int line, const uint32_t *native
             apalette=palette;
         }
         if(cinematic && (nx<0 || nx>=nw))ap=0;
-        if(level && !joined && !dez3_earth && !ddz_canvas && (wx<0 || wx>=s_stage_width))ap=0;
+        if(level && !joined && !dez3_earth && !ddz_canvas &&
+           (wx<0 || (!dez3_flipped && wx>=s_stage_width)))ap=0;
         /* Menus have a centered foreground composition, with full-width
          * scenery underneath. Special-stage planes are repeating art. */
         if(!level && !file_select && (nx<0 || nx>=nw))ap=0;
