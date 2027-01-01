@@ -222,7 +222,7 @@ goes wrong, [report an issue](https://github.com/mstan/Sonic3AndKnucklesRecomp/i
 with your game version, enabled mods and a screenshot if possible.
 
 Want to build or contribute? The engine owns the
-[build and packaging guide](https://github.com/mstan/segagenesisrecomp/blob/master/docs/BUILDING.md).
+[build and packaging guide](https://github.com/RetroPortingToolKit/segagenesisrecomp/blob/master/docs/BUILDING.md).
 
 ## Building and contributing
 
@@ -250,7 +250,7 @@ build on [Sonic Anthology](https://github.com/sonsegajp/SonicAnthology) by
 sonsegajp (formerly SonicTrilogy), whose Sonic 1, Sonic 2 and Sonic CD work is
 adapted here with attribution, and on Sonic Megamix by
 [Team Megamix](https://www.headcannon.com/TeamMegamix/).
-This project uses [segagenesisrecomp](https://github.com/mstan/segagenesisrecomp).
+This project uses [segagenesisrecomp](https://github.com/RetroPortingToolKit/segagenesisrecomp).
 Project code is under the [PolyForm Noncommercial license](LICENSE.md);
 third-party notices accompany the downloads.
 
