@@ -20,7 +20,7 @@ Three Windows and three Linux production builds pass15 focused checks per platfo
 The qualified source heads were merged in:
 
 - [mstan/Sonic3AndKnucklesRecomp PR17](https://github.com/mstan/Sonic3AndKnucklesRecomp/pull/17): merge `4e0b5f5949076c124b01ab46baf392e6397b2f9d`, qualified head `294fd5be11a5eae508599f667aa1e7a7bcb8a688`.
-- [mstan/segagenesisrecomp PR65](https://github.com/mstan/segagenesisrecomp/pull/65): merge `5d6ebf9acf854f2c31141ba33616eaf158c636b4`, qualified head `13d065d0f68c0d497cbd22c35e166d56b1192481`.
+- [mstan/segagenesisrecomp PR65](https://github.com/RetroPortingToolKit/segagenesisrecomp/pull/65): merge `5d6ebf9acf854f2c31141ba33616eaf158c636b4`, qualified head `13d065d0f68c0d497cbd22c35e166d56b1192481`.
 - [RetroPortingToolKit/recomp-ui PR129](https://github.com/RetroPortingToolKit/recomp-ui/pull/129): merge `dd47b1887b1858473bb42c38f4307f0eb1b07e60`, qualified head `aee41e1dc834c105fd290d7c833bbbd7fbc71c1e`.
 
 Fresh packages default to Adaptive Fit widescreen and diagnostics. Updates preserve explicit saved choices and native saves; old save states remain build-specific. Missing character artwork remains deferred when suitable existing frames are unavailable. No movement/asset stretch feature was added.

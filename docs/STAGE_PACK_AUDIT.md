@@ -29,7 +29,7 @@ complete original-game fidelity or every character's behavior.
 
 The source is pinned to SonicTrilogy
 `b55d4be26ebe68de228906263bbf979391646d99`. The author's
-[implementation notes](https://github.com/sonsegajp/SonicTrilogy/blob/b55d4be26ebe68de228906263bbf979391646d99/docs/HOW_THE_ZONES_GOT_IN.md)
+[implementation notes](https://github.com/sonsegajp/SonicAnthology/blob/b55d4be26ebe68de228906263bbf979391646d99/docs/HOW_THE_ZONES_GOT_IN.md)
 were reviewed alongside the converter and runtime source. These are the
 integration seams that need separate checks:
 
